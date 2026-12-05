@@ -5,7 +5,6 @@ import {
   MapPin,
   Calendar,
   Clock,
-  Sparkles,
   Coffee,
   Trophy,
   HeartPulse,
@@ -26,6 +25,8 @@ import {
   CheckCircle2,
   FileSpreadsheet,
   FileText,
+  Sun,
+  Moon,
 } from "lucide-react";
 
 interface EventConfigType {
@@ -41,6 +42,7 @@ interface EventConfigType {
   paymentNote: string;
   whatsappLink: string;
   instagramLink: string;
+  facebookLink: string;
 }
 
 interface GalleryItemType {
@@ -70,18 +72,19 @@ interface ConfirmedRunnerPopup {
 }
 
 const DEFAULT_EVENT: EventConfigType = {
-  title: "Kalyani Sunday Run",
-  theme: "5K Riverfront & Fog Jog + Fun Tasks & Winner Gifts",
-  runDate: "2026-12-06",
+  title: "Runverse Sunday Run",
+  theme: "A friendly 5K community run with fun mini tasks and winner gifts",
+  runDate: "2026-12-13",
   reportingTime: "06:00 AM",
-  location: "Kalyani Riverfront / Central Park Gate",
-  perksNote: "Free electrolyte & lemon-mint hydration drinks for all runners",
-  tasksNote: "Fun mini tasks & relay games — exciting gifts for task winners!",
+  location: "To be announced (Kalyani, Haringhata or Barajaguli)",
+  perksNote: "Free electrolyte and lemon-mint drinks for every runner after the run",
+  tasksNote: "Fun mini tasks and relay games, with gifts for the winners",
   registrationMode: "free",
   entryFee: 0,
-  paymentNote: "Free entry for now — paid passes will be announced later",
+  paymentNote: "Entry is free for now. If paid passes start later, we will announce it here first.",
   whatsappLink: "https://chat.whatsapp.com/",
   instagramLink: "https://www.instagram.com/",
+  facebookLink: "https://www.facebook.com/",
 };
 
 const FALLBACK_GALLERY: GalleryItemType[] = [
@@ -91,6 +94,55 @@ const FALLBACK_GALLERY: GalleryItemType[] = [
     caption: "Kalyani Runverse — Run • Connect • Grow",
   },
 ];
+
+const WHO_CAN_JOIN = [
+  "College students",
+  "Working professionals",
+  "Families",
+  "Kids",
+  "Seniors",
+];
+
+const inputCls = "rv-input w-full px-4 py-3 rounded-xl text-sm";
+const labelCls = "rv-muted block text-xs font-semibold mb-1.5";
+
+function InstagramIcon({ size = 18 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
+      <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+      <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
+    </svg>
+  );
+}
+
+function FacebookIcon({ size = 18 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z" />
+    </svg>
+  );
+}
 
 async function compressImageFile(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -185,6 +237,28 @@ export default function HomePage() {
 
   const adminUnlocked = Boolean(adminToken);
 
+  // Theme (dark / light)
+  const [theme, setTheme] = useState<"dark" | "light">("dark");
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("rv-theme");
+      if (saved === "light" || saved === "dark") setTheme(saved);
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  function toggleTheme() {
+    const next = theme === "dark" ? "light" : "dark";
+    setTheme(next);
+    try {
+      window.localStorage.setItem("rv-theme", next);
+    } catch {
+      /* ignore */
+    }
+  }
+
   function jumpToRegistrationForm() {
     const el = document.getElementById("register");
     if (el) {
@@ -205,8 +279,8 @@ export default function HomePage() {
       if (!res.ok) return;
 
       if (data.event) {
-        setEvent(data.event);
-        setEditEvent(data.event);
+        setEvent({ ...DEFAULT_EVENT, ...data.event });
+        setEditEvent({ ...DEFAULT_EVENT, ...data.event });
       }
       if (Array.isArray(data.gallery)) {
         setGallery(data.gallery);
@@ -323,8 +397,8 @@ export default function HomePage() {
       if (!res.ok) {
         setAdminErr(data.error || "Update failed");
       } else {
-        setEvent(data.event);
-        setEditEvent(data.event);
+        setEvent({ ...DEFAULT_EVENT, ...data.event });
+        setEditEvent({ ...DEFAULT_EVENT, ...data.event });
         setAdminMsg(data.message || "Sunday Run settings saved!");
       }
     } catch {
@@ -344,7 +418,7 @@ export default function HomePage() {
       setSelectedImageData(compressed);
       setSelectedFileName(file.name);
     } catch {
-      setAdminErr("Photo read nahi ho payi. Koi dusri JPG/PNG file try karo.");
+      setAdminErr("Could not read that photo. Please try another JPG or PNG file.");
     }
   }
 
@@ -354,7 +428,7 @@ export default function HomePage() {
     setAdminErr("");
 
     if (!selectedImageData) {
-      setAdminErr("Pehle ek photo file select karo.");
+      setAdminErr("Please select a photo first.");
       return;
     }
 
@@ -491,7 +565,7 @@ export default function HomePage() {
 
     const printWin = window.open("", "_blank", "width=1000,height=750");
     if (!printWin) {
-      setAdminErr("Pop-up blocked! Browser mein pop-up allow karke PDF try karo.");
+      setAdminErr("Pop-up blocked! Allow pop-ups in your browser and try the PDF again.");
       return;
     }
 
@@ -555,75 +629,192 @@ export default function HomePage() {
 
   const displayedGallery = gallery.length > 0 ? gallery : FALLBACK_GALLERY;
 
+  const instagramHref = event.instagramLink || DEFAULT_EVENT.instagramLink;
+  const facebookHref = event.facebookLink || DEFAULT_EVENT.facebookLink;
+  const isLight = theme === "light";
+
+  const navLinks: [string, string][] = [
+    ["#home", "Home"],
+    ["#about", "How it works"],
+    ["#sunday-runs", "Sunday run"],
+    ["#gallery", "Gallery"],
+    ["#contact", "Contact"],
+  ];
+
   return (
-    <div className="min-h-screen flex flex-col bg-gradient-to-b from-[#e1ece5] via-[#eef5f1] to-[#d8e6df] text-emerald-950 relative overflow-x-hidden">
-      {/* Ambient Mist & Sunrise Glows */}
-      <div className="pointer-events-none fixed inset-0 overflow-hidden z-0">
-        <div className="absolute -top-24 -left-24 w-72 sm:w-96 h-72 sm:h-96 rounded-full bg-emerald-300/35 blur-3xl" />
-        <div className="absolute top-1/3 -right-24 w-72 sm:w-[28rem] h-72 sm:h-[28rem] rounded-full bg-teal-200/40 blur-3xl" />
-        <div className="absolute bottom-0 left-1/4 w-80 sm:w-[32rem] h-72 sm:h-80 rounded-full bg-amber-200/40 blur-3xl" />
+    <div
+      className={`rv-root ${isLight ? "rv-light" : ""} min-h-screen flex flex-col relative overflow-x-hidden`}
+    >
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=DM+Sans:wght@400;500;600;700&display=swap');
+        .rv-root {
+          --bg:#0a100e; --bg2:#0d1512; --surface:#101a16; --soft:rgba(255,255,255,.05);
+          --border:rgba(255,255,255,.10); --border-strong:rgba(255,255,255,.18);
+          --text:#e6eee8; --head:#ffffff; --body:#a9bcb0; --muted:#93a79b;
+          --accent:#fbbf24; --accent-hover:#fcd34d; --on-accent:#10150f; --accent-text:#fcd34d;
+          --accent-soft:rgba(251,191,36,.10); --accent-line:rgba(251,191,36,.32);
+          --header-bg:rgba(10,16,14,.85); --footer:#070c0a; --glow:rgba(52,211,153,.10);
+          --ok:#6ee7b7; --ok-soft:rgba(52,211,153,.12); --err:#fca5a5; --err-soft:rgba(248,113,113,.12);
+          --shadow:rgba(0,0,0,.45);
+          font-family:'DM Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+          background:var(--bg); color:var(--text); color-scheme:dark;
+          transition:background-color .25s ease,color .25s ease;
+        }
+        .rv-root.rv-light {
+          --bg:#f5f8f4; --bg2:#ebf0ea; --surface:#ffffff; --soft:rgba(16,40,28,.04);
+          --border:rgba(16,40,28,.12); --border-strong:rgba(16,40,28,.22);
+          --text:#1c2b24; --head:#0b1a13; --body:#41564b; --muted:#5f7468;
+          --accent:#f5a30b; --accent-hover:#e09400; --on-accent:#1a1405; --accent-text:#a8540a;
+          --accent-soft:rgba(245,163,11,.14); --accent-line:rgba(168,84,10,.30);
+          --header-bg:rgba(245,248,244,.88); --footer:#e3eae2; --glow:rgba(16,185,129,.12);
+          --ok:#047857; --ok-soft:rgba(16,185,129,.12); --err:#b91c1c; --err-soft:rgba(220,38,38,.10);
+          --shadow:rgba(16,40,28,.15);
+          color-scheme:light;
+        }
+        .rv-display { font-family:'Bricolage Grotesque','DM Sans',system-ui,sans-serif; letter-spacing:-0.02em; }
+        .rv-bg2 { background:var(--bg2); }
+        .rv-surface { background:var(--surface); }
+        .rv-soft { background:var(--soft); }
+        .rv-bc { border-color:var(--border); }
+        .rv-divide > * { border-color:var(--border); }
+        .rv-head { color:var(--head); }
+        .rv-text { color:var(--text); }
+        .rv-body { color:var(--body); }
+        .rv-muted { color:var(--muted); }
+        .rv-accent-text { color:var(--accent-text); }
+        .rv-accent-pill { color:var(--accent-text); background:var(--accent-soft); border:1px solid var(--accent-line); }
+        .rv-header { background:var(--header-bg); }
+        .rv-footer { background:var(--footer); }
+        .rv-glow { background:radial-gradient(ellipse at top,var(--glow),transparent 60%); }
+        .rv-shadow { box-shadow:0 24px 60px -24px var(--shadow); }
+        .rv-btn-primary { background:var(--accent); color:var(--on-accent); font-weight:700; transition:background-color .2s ease; }
+        .rv-btn-primary:hover { background:var(--accent-hover); }
+        .rv-btn-ghost { border:1px solid var(--border-strong); color:var(--text); font-weight:600; transition:background-color .2s ease; }
+        .rv-btn-ghost:hover { background:var(--soft); }
+        .rv-input { background:var(--soft); border:1px solid var(--border); color:var(--text); }
+        .rv-input::placeholder { color:var(--muted); opacity:.8; }
+        .rv-input:focus { outline:none; border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
+        .rv-root select option { background:var(--surface); color:var(--text); }
+        .rv-ok { color:var(--ok); background:var(--ok-soft); border:1px solid var(--ok-soft); }
+        .rv-err { color:var(--err); background:var(--err-soft); border:1px solid var(--err-soft); }
+        .rv-danger { color:var(--err); background:var(--err-soft); }
+        .rv-link:hover { color:var(--head); }
+      `}</style>
+
+      {/* Soft background glow */}
+      <div className="rv-glow pointer-events-none absolute inset-x-0 top-0 h-[520px] z-0" />
+
+      {/* Top bar: social updates */}
+      <div className="rv-bg2 rv-bc relative z-40 border-b">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-10 flex items-center justify-between gap-3 text-xs sm:text-sm">
+          <a
+            href={instagramHref}
+            target="_blank"
+            rel="noreferrer"
+            className="rv-muted rv-link inline-flex items-center gap-2 min-w-0 transition"
+          >
+            <InstagramIcon size={15} />
+            <span className="truncate">
+              Follow us on Instagram for event updates
+            </span>
+          </a>
+          <div className="flex items-center gap-3 shrink-0">
+            <a
+              href={instagramHref}
+              target="_blank"
+              rel="noreferrer"
+              aria-label="Instagram"
+              className="rv-muted rv-link transition"
+            >
+              <InstagramIcon size={16} />
+            </a>
+            <a
+              href={facebookHref}
+              target="_blank"
+              rel="noreferrer"
+              aria-label="Facebook"
+              className="rv-muted rv-link transition"
+            >
+              <FacebookIcon size={16} />
+            </a>
+            <a
+              href={event.whatsappLink}
+              target="_blank"
+              rel="noreferrer"
+              aria-label="WhatsApp community"
+              className="rv-muted rv-link transition"
+            >
+              <MessageCircle size={16} />
+            </a>
+          </div>
+        </div>
       </div>
 
       {/* Navbar */}
-      <header className="sticky top-0 z-40 backdrop-blur-md bg-white/85 border-b border-emerald-900/10">
+      <header className="rv-header rv-bc sticky top-0 z-40 backdrop-blur-md border-b">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
-          <a href="#home" className="flex items-center gap-2.5 min-w-0">
+          <a href="#home" className="flex items-center gap-3 min-w-0">
             <img
               src="/images/logo.jpeg"
               alt="Kalyani Runverse Logo"
-              className="w-9 h-9 sm:w-10 sm:h-10 rounded-full object-cover ring-2 ring-emerald-700/30 shadow-sm shrink-0"
+              className="w-9 h-9 sm:w-10 sm:h-10 rounded-full object-cover ring-1 ring-[color:var(--border-strong)] shrink-0"
             />
             <div className="truncate">
-              <span className="font-extrabold tracking-tight text-base sm:text-lg text-emerald-950 block leading-none truncate">
-                KALYANI RUNVERSE
+              <span className="rv-display rv-head font-bold text-base sm:text-lg block leading-none truncate">
+                Kalyani Runverse
               </span>
-              <span className="text-[9px] sm:text-[10px] font-semibold tracking-[0.18em] sm:tracking-[0.22em] text-amber-700 uppercase block truncate">
+              <span className="rv-muted text-[10px] sm:text-[11px] block truncate mt-0.5">
                 Run • Connect • Grow
               </span>
             </div>
           </a>
 
           {/* Desktop Nav */}
-          <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-emerald-900">
-            <a href="#home" className="hover:text-amber-700 transition">
-              Home
-            </a>
-            <a href="#about" className="hover:text-amber-700 transition">
-              About
-            </a>
-            <a href="#sunday-runs" className="hover:text-amber-700 transition">
-              Sunday Runs
-            </a>
-            <a href="#gallery" className="hover:text-amber-700 transition">
-              Gallery
-            </a>
-            <a href="#contact" className="hover:text-amber-700 transition">
-              Contact
-            </a>
+          <nav className="hidden md:flex items-center gap-6 text-sm font-medium rv-body">
+            {navLinks.map(([href, label]) => (
+              <a key={href} href={href} className="rv-link transition">
+                {label}
+              </a>
+            ))}
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="rv-btn-ghost inline-flex items-center gap-2 px-3.5 py-2 rounded-full text-xs"
+              aria-label={isLight ? "Switch to dark theme" : "Switch to light theme"}
+            >
+              {isLight ? <Moon size={15} /> : <Sun size={15} />}
+              <span>{isLight ? "Dark mode" : "Light mode"}</span>
+            </button>
             <button
               type="button"
               onClick={jumpToRegistrationForm}
-              className="px-4 py-2 rounded-full bg-emerald-800 text-white font-semibold hover:bg-emerald-900 transition shadow-sm"
+              className="rv-btn-primary px-5 py-2 rounded-full"
             >
-              {event.registrationMode === "free"
-                ? "Join Free"
-                : `Join ₹${event.entryFee}`}
+              {event.registrationMode === "free" ? "Join free" : `Join ₹${event.entryFee}`}
             </button>
           </nav>
 
-          {/* Mobile Quick Join + Menu Toggle */}
-          <div className="flex md:hidden items-center gap-2 shrink-0">
+          {/* Mobile controls */}
+          <div className="flex md:hidden items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="rv-btn-ghost p-2 rounded-full"
+              aria-label={isLight ? "Switch to dark theme" : "Switch to light theme"}
+            >
+              {isLight ? <Moon size={18} /> : <Sun size={18} />}
+            </button>
             <button
               type="button"
               onClick={jumpToRegistrationForm}
-              className="px-3 py-1.5 rounded-full bg-emerald-800 text-white text-xs font-bold shadow-sm"
+              className="rv-btn-primary px-4 py-2 rounded-full text-xs"
             >
-              {event.registrationMode === "free" ? "Join Free" : `₹${event.entryFee}`}
+              {event.registrationMode === "free" ? "Join free" : `₹${event.entryFee}`}
             </button>
             <button
               type="button"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2 rounded-lg text-emerald-900 hover:bg-emerald-900/10"
+              className="rv-text p-2 rounded-lg hover:bg-[color:var(--soft)]"
               aria-label="Toggle Menu"
             >
               {mobileMenuOpen ? <X size={22} /> : <Menu size={22} />}
@@ -632,51 +823,26 @@ export default function HomePage() {
         </div>
 
         {mobileMenuOpen && (
-          <div className="md:hidden bg-white/95 backdrop-blur-md border-b border-emerald-900/10 px-4 py-4 space-y-2.5 text-sm font-semibold">
-            <a
-              href="#home"
-              onClick={() => setMobileMenuOpen(false)}
-              className="block py-2 px-2 rounded-lg hover:bg-emerald-50"
-            >
-              Home
-            </a>
-            <a
-              href="#about"
-              onClick={() => setMobileMenuOpen(false)}
-              className="block py-2 px-2 rounded-lg hover:bg-emerald-50"
-            >
-              About
-            </a>
-            <a
-              href="#sunday-runs"
-              onClick={() => setMobileMenuOpen(false)}
-              className="block py-2 px-2 rounded-lg hover:bg-emerald-50"
-            >
-              Sunday Runs
-            </a>
-            <a
-              href="#gallery"
-              onClick={() => setMobileMenuOpen(false)}
-              className="block py-2 px-2 rounded-lg hover:bg-emerald-50"
-            >
-              Gallery
-            </a>
-            <a
-              href="#contact"
-              onClick={() => setMobileMenuOpen(false)}
-              className="block py-2 px-2 rounded-lg hover:bg-emerald-50"
-            >
-              Contact
-            </a>
+          <div className="rv-bg2 rv-bc md:hidden border-t px-4 py-4 space-y-1 text-sm font-medium">
+            {navLinks.map(([href, label]) => (
+              <a
+                key={href}
+                href={href}
+                onClick={() => setMobileMenuOpen(false)}
+                className="rv-body block py-2.5 px-3 rounded-lg hover:bg-[color:var(--soft)]"
+              >
+                {label}
+              </a>
+            ))}
             <button
               type="button"
               onClick={() => {
                 setMobileMenuOpen(false);
                 jumpToRegistrationForm();
               }}
-              className="w-full text-center py-3 rounded-xl bg-emerald-800 text-white font-bold mt-1"
+              className="rv-btn-primary w-full text-center py-3 rounded-xl mt-2"
             >
-              Register Now
+              Register now
             </button>
           </div>
         )}
@@ -684,79 +850,38 @@ export default function HomePage() {
 
       {/* Main Content */}
       <main className="relative z-10 flex-1">
-        {/* HERO SECTION */}
+        {/* HERO */}
         <section
           id="home"
-          className="max-w-6xl mx-auto px-4 sm:px-6 pt-8 pb-14 md:pt-16 md:pb-24"
+          className="max-w-6xl mx-auto px-4 sm:px-6 pt-10 pb-12 md:pt-20 md:pb-16"
         >
-          <div className="grid lg:grid-cols-12 gap-8 lg:gap-10 items-center">
-            <div className="lg:col-span-7 space-y-5 sm:space-y-6">
-              <div className="inline-flex flex-wrap items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-900/10 border border-emerald-800/15 text-emerald-900 text-xs font-semibold">
-                <Sparkles size={14} className="text-amber-600 shrink-0" />
-                <span>Open For All Ages • Kalyani’s Weekly Sunday Run Club</span>
-              </div>
-
-              <h1 className="text-3xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-emerald-950 leading-[1.1]">
-                Morning Fog, River Breeze &{" "}
-                <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-800 via-teal-700 to-amber-600">
-                  Gifts, Drinks & Pure Vibes.
-                </span>
-              </h1>
-
-              <p className="text-sm sm:text-lg text-emerald-900/85 max-w-xl leading-relaxed">
-                Har Sunday subah Kalyani ke riverfront aur green trails par milo —
-                paced running,{" "}
-                <strong className="text-emerald-950">free refreshment drinks</strong>,
-                fun mini tasks ke winners ke liye{" "}
-                <strong className="text-amber-800">exciting gifts</strong>, aur
-                sabhi age groups (kids, youth, adults & seniors) ke liye welcoming
-                fitness vibes!
+          <div className="grid lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+            <div className="lg:col-span-7 space-y-6">
+              <p className="rv-accent-pill inline-flex items-center gap-2 text-xs sm:text-sm rounded-full px-3.5 py-1.5 font-medium">
+                <span className="w-1.5 h-1.5 rounded-full bg-[color:var(--accent)]" />
+                Free entry, open to all ages
               </p>
 
-              {/* Highlight Pills */}
-              <div className="grid grid-cols-3 gap-2 sm:gap-3 max-w-lg">
-                <div className="p-2.5 sm:p-3 rounded-2xl bg-white/85 border border-emerald-900/10 text-center shadow-sm">
-                  <Coffee
-                    size={18}
-                    className="mx-auto text-emerald-700 mb-1"
-                  />
-                  <span className="text-[11px] sm:text-xs font-bold block text-emerald-950">
-                    Free Drinks
-                  </span>
-                  <span className="text-[10px] sm:text-[11px] text-emerald-800/75 leading-tight block">
-                    Post-Run Hydration
-                  </span>
-                </div>
-                <div className="p-2.5 sm:p-3 rounded-2xl bg-white/85 border border-emerald-900/10 text-center shadow-sm">
-                  <Gift size={18} className="mx-auto text-amber-600 mb-1" />
-                  <span className="text-[11px] sm:text-xs font-bold block text-emerald-950">
-                    Winner Gifts
-                  </span>
-                  <span className="text-[10px] sm:text-[11px] text-emerald-800/75 leading-tight block">
-                    Every Mini Task
-                  </span>
-                </div>
-                <div className="p-2.5 sm:p-3 rounded-2xl bg-white/85 border border-emerald-900/10 text-center shadow-sm">
-                  <Users size={18} className="mx-auto text-teal-700 mb-1" />
-                  <span className="text-[11px] sm:text-xs font-bold block text-emerald-950">
-                    All Ages
-                  </span>
-                  <span className="text-[10px] sm:text-[11px] text-emerald-800/75 leading-tight block">
-                    Walk, Jog or Run
-                  </span>
-                </div>
-              </div>
+              <h1 className="rv-display rv-head text-5xl sm:text-6xl lg:text-7xl font-extrabold leading-[1.02]">
+                No more boring Sundays.
+              </h1>
+
+              <p className="rv-body text-base sm:text-lg max-w-xl leading-relaxed">
+                Kalyani Runverse is a weekly community run for Kalyani,
+                Haringhata and Barajaguli. Walk, jog or run at your own pace, enjoy
+                free drinks afterwards, and win gifts in our mini tasks.
+              </p>
 
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
                 <button
                   type="button"
                   onClick={jumpToRegistrationForm}
-                  className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-full bg-emerald-800 hover:bg-emerald-900 text-white text-sm font-bold shadow-md transition"
+                  className="rv-btn-primary inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-full text-sm sm:text-base"
                 >
                   <span>
                     {event.registrationMode === "free"
-                      ? "Join Next Sunday (Free)"
-                      : `Register Now (₹${event.entryFee})`}
+                      ? "Join this Sunday, free"
+                      : `Register now (₹${event.entryFee})`}
                   </span>
                   <ArrowRight size={18} />
                 </button>
@@ -765,75 +890,76 @@ export default function HomePage() {
                   href={event.whatsappLink}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-full bg-white/90 hover:bg-white text-emerald-950 border border-emerald-900/15 text-sm font-semibold shadow-sm transition"
+                  className="rv-btn-ghost inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-full text-sm"
                 >
-                  <MessageCircle size={18} className="text-emerald-700" />
-                  <span>WhatsApp Group</span>
+                  <MessageCircle size={18} className="rv-accent-text" />
+                  <span>Join WhatsApp group</span>
                 </a>
               </div>
+
+              <p className="rv-muted flex items-start gap-2 text-sm max-w-xl">
+                <MapPin size={16} className="rv-accent-text shrink-0 mt-0.5" />
+                <span>
+                  Venue to be confirmed. We are looking at Kalyani, Haringhata and
+                  Barajaguli. The final spot will be announced on WhatsApp,
+                  Instagram and Facebook.
+                </span>
+              </p>
             </div>
 
-            {/* Hero Right Visual + Clickable Live Run Card */}
+            {/* Hero card */}
             <div className="lg:col-span-5">
               <div
                 onClick={jumpToRegistrationForm}
                 title="Click to register for this run"
-                className="cursor-pointer rounded-3xl overflow-hidden bg-white/90 backdrop-blur-md border border-white shadow-xl hover:shadow-2xl transition group"
+                className="rv-surface rv-bc rv-shadow cursor-pointer rounded-3xl overflow-hidden border group"
               >
                 <div className="relative h-56 sm:h-72 w-full">
                   <img
                     src="/images/logo.jpeg"
-                    alt="Kalyani Runverse Sunrise River Run"
+                    alt="Kalyani Runverse community run"
                     className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-emerald-950/85 via-emerald-950/20 to-transparent" />
-                  <span className="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-black/55 text-white text-[11px] font-semibold flex items-center gap-1 backdrop-blur-sm">
-                    Tap to Register <ArrowRight size={12} />
-                  </span>
-                  <div className="absolute bottom-4 left-4 sm:left-5 right-4 sm:right-5 flex items-end justify-between gap-2 text-white">
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
+                  <div className="absolute bottom-4 left-5 right-5 flex items-end justify-between gap-3">
                     <div className="min-w-0">
-                      <span className="text-[10px] sm:text-[11px] uppercase tracking-widest text-amber-300 font-bold block">
-                        Upcoming Session
+                      <span className="text-xs text-amber-300 font-semibold block">
+                        Next run
                       </span>
-                      <h2 className="text-lg sm:text-xl font-bold leading-snug truncate">
+                      <h2 className="rv-display text-xl font-bold text-white leading-snug truncate">
                         {loading ? "Loading..." : event.title}
                       </h2>
                     </div>
-                    <span className="px-3 py-1 rounded-full text-[11px] sm:text-xs font-bold bg-amber-500 text-emerald-950 shadow shrink-0">
-                      {event.registrationMode === "free"
-                        ? "FREE ENTRY"
-                        : `₹${event.entryFee}`}
+                    <span className="px-3 py-1 rounded-full text-xs font-bold bg-amber-400 text-[#10150f] shrink-0">
+                      {event.registrationMode === "free" ? "Free entry" : `₹${event.entryFee}`}
                     </span>
                   </div>
                 </div>
 
-                <div className="p-5 sm:p-6 space-y-3.5 sm:space-y-4">
-                  <p className="text-xs sm:text-sm font-medium text-emerald-800 bg-emerald-50 border border-emerald-200/70 rounded-xl px-3.5 py-2.5">
-                    {event.theme}
-                  </p>
+                <div className="p-5 sm:p-6 space-y-4">
+                  <p className="rv-body text-sm leading-relaxed">{event.theme}</p>
 
-                  <div className="space-y-2.5 text-xs sm:text-sm text-emerald-950">
+                  <div className="space-y-3 text-sm">
                     <div className="flex items-center gap-3">
-                      <Calendar size={17} className="text-emerald-700 shrink-0" />
-                      <span>
-                        <strong>Date:</strong> {event.runDate}
-                      </span>
+                      <Calendar size={17} className="rv-accent-text shrink-0" />
+                      <span className="rv-muted">Date</span>
+                      <span className="rv-head font-semibold ml-auto text-right">{event.runDate}</span>
                     </div>
                     <div className="flex items-center gap-3">
-                      <Clock size={17} className="text-emerald-700 shrink-0" />
-                      <span>
-                        <strong>Reporting Time:</strong> {event.reportingTime}
-                      </span>
+                      <Clock size={17} className="rv-accent-text shrink-0" />
+                      <span className="rv-muted">Reporting time</span>
+                      <span className="rv-head font-semibold ml-auto text-right">{event.reportingTime}</span>
                     </div>
                     <div className="flex items-start gap-3">
-                      <MapPin
-                        size={17}
-                        className="text-amber-700 shrink-0 mt-0.5"
-                      />
-                      <span>
-                        <strong>Ground / Spot:</strong> {event.location}
-                      </span>
+                      <MapPin size={17} className="rv-accent-text shrink-0 mt-0.5" />
+                      <span className="rv-muted">Venue</span>
+                      <span className="rv-head font-semibold ml-auto text-right">{event.location}</span>
                     </div>
+                  </div>
+
+                  <div className="rv-accent-text pt-1 flex items-center justify-between text-sm font-semibold">
+                    <span>Reserve your spot</span>
+                    <ArrowRight size={16} />
                   </div>
                 </div>
               </div>
@@ -841,130 +967,159 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* ABOUT & WEEKLY EXPERIENCE */}
-        <section
-          id="about"
-          className="py-12 sm:py-16 bg-white/70 backdrop-blur-sm border-y border-emerald-900/10"
-        >
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-8 sm:space-y-10">
-            <div className="max-w-2xl space-y-2.5 sm:space-y-3">
-              <span className="text-xs font-bold uppercase tracking-widest text-amber-700">
-                Why Join Kalyani Runverse
-              </span>
-              <h2 className="text-2xl sm:text-4xl font-extrabold text-emerald-950">
-                Har Age Group Ke Liye Ek Energetic Sunday Ritual.
-              </h2>
-              <p className="text-emerald-900/80 text-sm sm:text-base leading-relaxed">
-                Chahe aap school/college student ho, working professional ho, ya
-                morning walk pasand karne wale senior — yahan har kisi ke liye
-                apni pace par chalne, daudne aur jeetne ka mauka hai.
-              </p>
+        {/* HIGHLIGHTS: drinks, gifts, all ages */}
+        <section className="max-w-6xl mx-auto px-4 sm:px-6 pb-14 sm:pb-20">
+          <div className="rv-surface rv-bc rounded-3xl border overflow-hidden">
+            <div className="rv-divide grid md:grid-cols-3 md:divide-x divide-y md:divide-y-0">
+              {[
+                {
+                  icon: <Coffee size={24} />,
+                  tag: "Post-run hydration",
+                  title: "Free drinks",
+                  text: "Electrolyte and lemon-mint drinks for every runner, completely free.",
+                },
+                {
+                  icon: <Gift size={24} />,
+                  tag: "Every mini task",
+                  title: "Winner gifts",
+                  text: "Plank hold, relay and balance challenges. Every task has a winner and a gift.",
+                },
+                {
+                  icon: <Users size={24} />,
+                  tag: "Walk, jog or run",
+                  title: "All ages welcome",
+                  text: "Kids, college students, families and seniors are all welcome. Pick your own pace, no race pressure.",
+                },
+              ].map((item) => (
+                <div key={item.title} className="p-6 sm:p-8 space-y-4">
+                  <div className="rv-accent-pill w-12 h-12 rounded-xl flex items-center justify-center">
+                    {item.icon}
+                  </div>
+                  <div>
+                    <p className="rv-accent-text text-sm font-medium">{item.tag}</p>
+                    <h3 className="rv-display rv-head text-2xl font-bold mt-1">{item.title}</h3>
+                  </div>
+                  <p className="rv-body text-sm leading-relaxed">{item.text}</p>
+                </div>
+              ))}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-              <div className="p-5 sm:p-6 rounded-2xl bg-white/95 border border-emerald-900/10 shadow-sm space-y-2.5">
-                <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center">
-                  <HeartPulse size={20} />
-                </div>
-                <h3 className="font-bold text-base sm:text-lg">All Ages & Paces</h3>
-                <p className="text-xs sm:text-sm text-emerald-900/75 leading-relaxed">
-                  Kids, youth, parents aur seniors — sabke liye alag comfort
-                  groups (brisk walk, light jog, aur 5K+ run).
-                </p>
-              </div>
-
-              <div className="p-5 sm:p-6 rounded-2xl bg-white/95 border border-emerald-900/10 shadow-sm space-y-2.5">
-                <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center">
-                  <Coffee size={20} />
-                </div>
-                <h3 className="font-bold text-base sm:text-lg">Free Refreshment Drinks</h3>
-                <p className="text-xs sm:text-sm text-emerald-900/75 leading-relaxed">
-                  Run complete karne ke baad sabhi participants ke liye free
-                  electrolyte, lemon-mint aur energy hydration drinks!
-                </p>
-              </div>
-
-              <div className="p-5 sm:p-6 rounded-2xl bg-white/95 border border-emerald-900/10 shadow-sm space-y-2.5">
-                <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center">
-                  <Gift size={20} />
-                </div>
-                <h3 className="font-bold text-base sm:text-lg">Gifts For Task Winners</h3>
-                <p className="text-xs sm:text-sm text-emerald-900/75 leading-relaxed">
-                  Plank hold, sprint relay, balance challenge aur chhote-chhote
-                  fun tasks ke winners ko milenge exciting gifts & goodies!
-                </p>
-              </div>
-
-              <div className="p-5 sm:p-6 rounded-2xl bg-white/95 border border-emerald-900/10 shadow-sm space-y-2.5">
-                <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-teal-100 text-teal-800 flex items-center justify-center">
-                  <Users size={20} />
-                </div>
-                <h3 className="font-bold text-base sm:text-lg">Connect & Grow</h3>
-                <p className="text-xs sm:text-sm text-emerald-900/75 leading-relaxed">
-                  Kalyani ke positive fitness-minded logon se milo, naye dost
-                  banao, aur weekend ko productive banao.
-                </p>
-              </div>
+            <div className="rv-soft rv-bc border-t px-6 sm:px-8 py-4 flex flex-wrap items-center gap-2.5">
+              <span className="rv-muted text-sm mr-1">Open to:</span>
+              {WHO_CAN_JOIN.map((chip) => (
+                <span
+                  key={chip}
+                  className="rv-bc rv-text px-3 py-1 rounded-full border text-xs sm:text-sm"
+                >
+                  {chip}
+                </span>
+              ))}
             </div>
           </div>
         </section>
 
-        {/* SUNDAY RUNS + REGISTRATION */}
+        {/* HOW A SUNDAY WORKS */}
+        <section id="about" className="rv-bg2 rv-bc py-14 sm:py-20 border-y">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 grid lg:grid-cols-12 gap-10 lg:gap-14">
+            <div className="lg:col-span-4 space-y-4">
+              <h2 className="rv-display rv-head text-3xl sm:text-4xl font-extrabold leading-tight">
+                A better Sunday in four simple steps.
+              </h2>
+              <p className="rv-body leading-relaxed">
+                Whether you are a college student, a working professional or a
+                senior who enjoys a morning walk, there is a place for you here.
+                Meet new people and make your weekend count.
+              </p>
+            </div>
+
+            <ol className="lg:col-span-8 grid sm:grid-cols-2 gap-4 sm:gap-5">
+              {[
+                {
+                  icon: <Users size={20} />,
+                  title: "Meet and warm up",
+                  text: "Reach the meeting point and warm up together with the group.",
+                },
+                {
+                  icon: <HeartPulse size={20} />,
+                  title: "Go at your own pace",
+                  text: "Brisk walk, light jog or a 5K+ run. There is a comfortable group for kids and seniors too.",
+                },
+                {
+                  icon: <Trophy size={20} />,
+                  title: "Play the mini tasks",
+                  text: "Plank hold, sprint relay and balance challenges. Winners take home gifts.",
+                },
+                {
+                  icon: <Camera size={20} />,
+                  title: "Cool down together",
+                  text: "Enjoy free drinks, a group photo and some good conversation before heading home.",
+                },
+              ].map((step, i) => (
+                <li
+                  key={step.title}
+                  className="rv-surface rv-bc p-5 sm:p-6 rounded-2xl border flex gap-4"
+                >
+                  <div className="rv-display rv-accent-text border border-[color:var(--accent-line)] shrink-0 w-10 h-10 rounded-full flex items-center justify-center font-bold">
+                    {i + 1}
+                  </div>
+                  <div className="space-y-1.5">
+                    <div className="rv-head flex items-center gap-2">
+                      <span className="rv-accent-text">{step.icon}</span>
+                      <h3 className="font-bold text-base">{step.title}</h3>
+                    </div>
+                    <p className="rv-body text-sm leading-relaxed">{step.text}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+
+        {/* SUNDAY RUN + REGISTRATION */}
         <section
           id="sunday-runs"
-          className="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-16 space-y-10"
+          className="max-w-6xl mx-auto px-4 sm:px-6 py-14 sm:py-20"
         >
           <div className="grid lg:grid-cols-12 gap-6 sm:gap-8 items-start">
             {/* Schedule & Perks Card */}
-            <div className="lg:col-span-6 p-6 sm:p-8 rounded-3xl bg-emerald-950 text-emerald-50 shadow-xl space-y-5 sm:space-y-6">
-              <div className="flex items-center justify-between gap-3">
-                <span className="px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-emerald-800 text-emerald-200">
-                  This Sunday’s Plan
+            <div className="rv-surface rv-bc lg:col-span-6 p-6 sm:p-8 rounded-3xl border space-y-6">
+              <div className="space-y-2">
+                <span className="rv-soft rv-bc rv-body inline-block px-3 py-1 rounded-full text-xs font-semibold border">
+                  This Sunday’s plan
                 </span>
-                <span className="text-xs text-amber-300 font-semibold">
-                  All Ages Welcome
-                </span>
-              </div>
-
-              <div className="space-y-1.5">
-                <h2 className="text-2xl sm:text-3xl font-extrabold text-white">
+                <h2 className="rv-display rv-head text-2xl sm:text-3xl font-extrabold">
                   {event.title}
                 </h2>
-                <p className="text-emerald-200/90 text-xs sm:text-base">
-                  {event.theme}
-                </p>
+                <p className="rv-body text-sm sm:text-base">{event.theme}</p>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 pt-1">
-                <div className="p-3.5 sm:p-4 rounded-2xl bg-white/10 border border-white/10">
-                  <span className="text-[11px] text-emerald-300 block">Date</span>
-                  <strong className="text-sm sm:text-base text-white">
-                    {event.runDate}
-                  </strong>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="rv-soft rv-bc p-4 rounded-2xl border">
+                  <span className="rv-muted text-xs block">Date</span>
+                  <strong className="rv-head text-sm sm:text-base">{event.runDate}</strong>
                 </div>
-                <div className="p-3.5 sm:p-4 rounded-2xl bg-white/10 border border-white/10">
-                  <span className="text-[11px] text-emerald-300 block">Time</span>
-                  <strong className="text-sm sm:text-base text-white">
-                    {event.reportingTime}
-                  </strong>
+                <div className="rv-soft rv-bc p-4 rounded-2xl border">
+                  <span className="rv-muted text-xs block">Time</span>
+                  <strong className="rv-head text-sm sm:text-base">{event.reportingTime}</strong>
                 </div>
-                <div className="sm:col-span-2 p-3.5 sm:p-4 rounded-2xl bg-white/10 border border-white/10">
-                  <span className="text-[11px] text-emerald-300 block">
-                    Ground / Meeting Point
-                  </span>
-                  <strong className="text-sm sm:text-base text-white">
-                    {event.location}
-                  </strong>
+                <div className="rv-soft rv-bc sm:col-span-2 p-4 rounded-2xl border">
+                  <span className="rv-muted text-xs block">Venue</span>
+                  <strong className="rv-head text-sm sm:text-base">{event.location}</strong>
                 </div>
               </div>
 
-              <div className="space-y-2.5 pt-2 border-t border-white/10 text-xs sm:text-sm">
-                <p className="flex items-start gap-2.5 text-emerald-100">
-                  <Coffee size={17} className="text-amber-400 shrink-0 mt-0.5" />
+              <p className="rv-muted text-xs sm:text-sm">
+                The exact venue will be shared on our WhatsApp group, Instagram
+                and Facebook before the run.
+              </p>
+
+              <div className="rv-bc space-y-3 pt-5 border-t text-sm">
+                <p className="rv-text flex items-start gap-3">
+                  <Coffee size={18} className="rv-accent-text shrink-0 mt-0.5" />
                   <span>{event.perksNote}</span>
                 </p>
-                <p className="flex items-start gap-2.5 text-emerald-100">
-                  <Trophy size={17} className="text-amber-400 shrink-0 mt-0.5" />
+                <p className="rv-text flex items-start gap-3">
+                  <Gift size={18} className="rv-accent-text shrink-0 mt-0.5" />
                   <span>{event.tasksNote}</span>
                 </p>
               </div>
@@ -973,69 +1128,57 @@ export default function HomePage() {
             {/* Registration Form Card */}
             <div
               id="register"
-              className="lg:col-span-6 p-6 sm:p-8 rounded-3xl bg-white/95 backdrop-blur-md border border-emerald-900/10 shadow-lg space-y-5 sm:space-y-6 scroll-mt-20"
+              className="rv-surface rv-bc lg:col-span-6 p-6 sm:p-8 rounded-3xl border space-y-5 scroll-mt-28"
             >
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <span className="text-[11px] font-bold uppercase tracking-widest text-amber-700">
-                    Spot Registration • All Ages
-                  </span>
-                  <h3 className="text-xl sm:text-2xl font-extrabold text-emerald-950 mt-0.5">
-                    Book Your Sunday Spot
+                  <p className="rv-accent-text text-sm font-medium">Registration</p>
+                  <h3 className="rv-display rv-head text-2xl font-extrabold mt-0.5">
+                    Book your Sunday spot
                   </h3>
                 </div>
                 <span
-                  className={`px-3 py-1.5 rounded-full text-[11px] font-extrabold shrink-0 ${
-                    event.registrationMode === "free"
-                      ? "bg-emerald-100 text-emerald-800"
-                      : "bg-amber-100 text-amber-900"
+                  className={`px-3 py-1.5 rounded-full text-xs font-bold shrink-0 ${
+                    event.registrationMode === "free" ? "rv-ok" : "rv-accent-pill"
                   }`}
                 >
-                  {event.registrationMode === "free"
-                    ? "100% FREE NOW"
-                    : `FEE: ₹${event.entryFee}`}
+                  {event.registrationMode === "free" ? "Free for now" : `Fee: ₹${event.entryFee}`}
                 </span>
               </div>
 
-              <p className="text-xs sm:text-sm text-emerald-900/75 bg-emerald-50/90 border border-emerald-200/70 rounded-xl px-3.5 py-2.5">
+              <p className="rv-soft rv-bc rv-body text-sm border rounded-xl px-4 py-3">
                 {event.paymentNote}
               </p>
 
               <form onSubmit={handleRegister} className="space-y-4">
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-emerald-900 mb-1.5">
-                    Full Name *
-                  </label>
+                  <label className={labelCls}>Full name *</label>
                   <input
                     ref={nameInputRef}
                     type="text"
                     required
                     value={runnerName}
                     onChange={(e) => setRunnerName(e.target.value)}
-                    placeholder="Apna naam likho (e.g., Aritra)"
-                    className="w-full px-4 py-3 rounded-xl bg-white border border-emerald-900/20 focus:outline-none focus:ring-2 focus:ring-emerald-700 text-sm"
+                    placeholder="Your full name"
+                    className={inputCls}
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-emerald-900 mb-1.5">
-                    WhatsApp Number *
-                  </label>
+                  <label className={labelCls}>WhatsApp number *</label>
                   <input
                     type="tel"
                     required
                     value={runnerPhone}
                     onChange={(e) => setRunnerPhone(e.target.value)}
                     placeholder="10-digit WhatsApp number"
-                    className="w-full px-4 py-3 rounded-xl bg-white border border-emerald-900/20 focus:outline-none focus:ring-2 focus:ring-emerald-700 text-sm"
+                    className={inputCls}
                   />
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-emerald-900 mb-1.5">
-                      Age *
-                    </label>
+                    <label className={labelCls}>Age *</label>
                     <input
                       type="number"
                       min={5}
@@ -1044,46 +1187,40 @@ export default function HomePage() {
                       value={runnerAge}
                       onChange={(e) => setRunnerAge(e.target.value)}
                       placeholder="e.g., 21"
-                      className="w-full px-4 py-3 rounded-xl bg-white border border-emerald-900/20 focus:outline-none focus:ring-2 focus:ring-emerald-700 text-sm"
+                      className={inputCls}
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-emerald-900 mb-1.5">
-                      Email (Optional)
-                    </label>
+                    <label className={labelCls}>Email (optional)</label>
                     <input
                       type="email"
                       value={runnerEmail}
                       onChange={(e) => setRunnerEmail(e.target.value)}
                       placeholder="you@example.com"
-                      className="w-full px-4 py-3 rounded-xl bg-white border border-emerald-900/20 focus:outline-none focus:ring-2 focus:ring-emerald-700 text-sm"
+                      className={inputCls}
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-emerald-900 mb-1.5">
-                    Coming From — Home / College / Area *
-                  </label>
+                  <label className={labelCls}>Coming from: home, college or area *</label>
                   <input
                     type="text"
                     required
                     value={runnerComingFrom}
                     onChange={(e) => setRunnerComingFrom(e.target.value)}
-                    placeholder="e.g., Kalyani Block A / College / Home"
-                    className="w-full px-4 py-3 rounded-xl bg-white border border-emerald-900/20 focus:outline-none focus:ring-2 focus:ring-emerald-700 text-sm"
+                    placeholder="e.g., Kalyani, Haringhata, Barajaguli or your college"
+                    className={inputCls}
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-emerald-900 mb-1.5">
-                    Pace / Group Preference (All Ages Welcome)
-                  </label>
+                  <label className={labelCls}>Pace / group preference</label>
                   <select
                     value={runnerCategory}
                     onChange={(e) => setRunnerCategory(e.target.value)}
-                    className="w-full px-4 py-3 rounded-xl bg-white border border-emerald-900/20 focus:outline-none focus:ring-2 focus:ring-emerald-700 text-sm"
+                    className={inputCls}
                   >
                     <option value="All-Rounder (Walk + Jog + Tasks)">
                       All-Rounder (Walk + Jog + Fun Tasks)
@@ -1104,43 +1241,31 @@ export default function HomePage() {
                 </div>
 
                 {regError && (
-                  <p className="text-sm text-red-600 font-medium">{regError}</p>
+                  <p className="rv-err text-sm font-medium rounded-lg px-3 py-2">{regError}</p>
                 )}
 
                 <button
                   type="submit"
                   disabled={regSubmitting}
-                  className="w-full py-3.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 disabled:opacity-60 text-white font-bold text-sm shadow-md transition"
+                  className="rv-btn-primary w-full py-3.5 rounded-xl disabled:opacity-60 text-sm sm:text-base"
                 >
                   {regSubmitting
                     ? "Registering..."
                     : event.registrationMode === "free"
-                    ? "Confirm Free Registration"
-                    : `Register Spot (₹${event.entryFee})`}
+                    ? "Confirm free registration"
+                    : `Register spot (₹${event.entryFee})`}
                 </button>
               </form>
             </div>
           </div>
         </section>
 
-        {/* GALLERY SECTION (CLICK TO ENLARGE) */}
-        <section
-          id="gallery"
-          className="py-12 sm:py-16 bg-white/70 backdrop-blur-sm border-y border-emerald-900/10"
-        >
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-6 sm:space-y-8">
+        {/* GALLERY */}
+        <section id="gallery" className="rv-bg2 rv-bc py-14 sm:py-20 border-y">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-8">
             <div className="flex flex-wrap items-end justify-between gap-2">
-              <div>
-                <span className="text-xs font-bold uppercase tracking-widest text-amber-700">
-                  Community Moments
-                </span>
-                <h2 className="text-2xl sm:text-3xl font-extrabold text-emerald-950 mt-0.5">
-                  Runverse Gallery
-                </h2>
-              </div>
-              <p className="text-xs sm:text-sm text-emerald-900/75">
-                Kisi bhi photo par tap karke bada view dekho.
-              </p>
+              <h2 className="rv-display rv-head text-3xl font-extrabold">Runverse gallery</h2>
+              <p className="rv-muted text-sm">Tap any photo to view it full size.</p>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
@@ -1148,24 +1273,22 @@ export default function HomePage() {
                 <div
                   key={item._id}
                   onClick={() => setLightboxItem(item)}
-                  className="group cursor-pointer rounded-2xl overflow-hidden bg-white border border-emerald-900/10 shadow-sm hover:shadow-lg transition"
+                  className="rv-surface rv-bc group cursor-pointer rounded-2xl overflow-hidden border hover:border-[color:var(--border-strong)] transition"
                 >
-                  <div className="relative aspect-[4/3] overflow-hidden bg-emerald-100">
+                  <div className="relative aspect-[4/3] overflow-hidden rv-bg2">
                     <img
                       src={item.imageUrl}
                       alt={item.caption}
                       className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
                     />
-                    <div className="absolute inset-0 bg-black/0 group-hover:bg-black/25 transition flex items-center justify-center">
-                      <span className="opacity-0 group-hover:opacity-100 transition px-3.5 py-1.5 rounded-full bg-white/90 text-emerald-950 text-xs font-bold flex items-center gap-1.5 shadow">
-                        <ZoomIn size={15} /> View Full Photo
+                    <div className="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition flex items-center justify-center">
+                      <span className="opacity-0 group-hover:opacity-100 transition px-3.5 py-1.5 rounded-full bg-white text-[#10150f] text-xs font-bold flex items-center gap-1.5">
+                        <ZoomIn size={15} /> View photo
                       </span>
                     </div>
                   </div>
-                  <div className="p-3.5 sm:p-4">
-                    <p className="text-xs sm:text-sm font-semibold text-emerald-950">
-                      {item.caption}
-                    </p>
+                  <div className="p-4">
+                    <p className="rv-text text-sm font-medium">{item.caption}</p>
                   </div>
                 </div>
               ))}
@@ -1173,120 +1296,140 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* CONTACT & SOCIALS */}
+        {/* CONTACT */}
         <section
           id="contact"
-          className="max-w-4xl mx-auto px-4 sm:px-6 py-12 sm:py-16 text-center space-y-5 sm:space-y-6"
+          className="max-w-3xl mx-auto px-4 sm:px-6 py-16 sm:py-24 text-center space-y-6"
         >
-          <span className="text-xs font-bold uppercase tracking-widest text-amber-700">
-            Stay Connected
-          </span>
-          <h2 className="text-2xl sm:text-4xl font-extrabold text-emerald-950">
-            Ready to Run With Us This Sunday?
+          <h2 className="rv-display rv-head text-3xl sm:text-5xl font-extrabold leading-tight">
+            Ready for a Sunday that isn’t boring?
           </h2>
-          <p className="text-emerald-900/80 max-w-xl mx-auto text-xs sm:text-base">
-            Koi bhi sawaal ho ya location pin chahiye ho — seedha hamare
-            WhatsApp community group ya Instagram page par DM karo.
+          <p className="rv-body max-w-xl mx-auto text-sm sm:text-base leading-relaxed">
+            Questions about the venue or timing? Message us on WhatsApp, Instagram
+            or Facebook and we will get back to you.
           </p>
 
-          <div className="flex flex-col sm:flex-row justify-center gap-3 sm:gap-4 pt-1">
+          <div className="flex flex-col sm:flex-row flex-wrap justify-center gap-3 sm:gap-4 pt-1">
             <a
               href={event.whatsappLink}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold shadow-md transition"
+              className="rv-btn-primary inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-full text-sm"
             >
               <MessageCircle size={19} />
-              <span>Join WhatsApp Community</span>
+              <span>Join WhatsApp community</span>
             </a>
 
             <a
-              href={event.instagramLink}
+              href={instagramHref}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-full bg-gradient-to-r from-amber-600 to-rose-600 hover:opacity-95 text-white text-sm font-semibold shadow-md transition"
+              className="rv-btn-ghost inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-full text-sm"
             >
-              <Camera size={19} />
+              <InstagramIcon size={19} />
               <span>Follow on Instagram</span>
+            </a>
+
+            <a
+              href={facebookHref}
+              target="_blank"
+              rel="noreferrer"
+              className="rv-btn-ghost inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-full text-sm"
+            >
+              <FacebookIcon size={19} />
+              <span>Like on Facebook</span>
             </a>
           </div>
         </section>
       </main>
 
       {/* FOOTER */}
-      <footer className="relative z-10 bg-emerald-950 text-emerald-200/80 py-7 px-4 sm:px-6">
-        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs sm:text-sm">
-          <div className="flex items-center gap-2.5 text-center sm:text-left">
+      <footer className="rv-footer rv-bc rv-muted relative z-10 border-t py-7 px-4 sm:px-6">
+        <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4 text-xs sm:text-sm">
+          <div className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-center md:text-left">
             <img
               src="/images/logo.jpeg"
               alt="Kalyani Runverse"
               className="w-7 h-7 rounded-full object-cover shrink-0"
             />
-            <span className="font-semibold text-white">
-              © 2026 Kalyani Runverse
-            </span>
-            <span>• Kalyani, West Bengal</span>
+            <span className="rv-head font-semibold">© 2026 Kalyani Runverse</span>
+            <span>Kalyani, Haringhata & Barajaguli, West Bengal</span>
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              setAdminModalOpen(true);
-              setAdminMsg("");
-              setAdminErr("");
-            }}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-emerald-100 text-xs font-semibold transition"
-          >
-            {adminUnlocked ? <Unlock size={14} /> : <Lock size={14} />}
-            <span>Admin Control</span>
-          </button>
+          <div className="flex items-center gap-3">
+            <a
+              href={instagramHref}
+              target="_blank"
+              rel="noreferrer"
+              aria-label="Instagram"
+              className="rv-btn-ghost p-2 rounded-full"
+            >
+              <InstagramIcon size={16} />
+            </a>
+            <a
+              href={facebookHref}
+              target="_blank"
+              rel="noreferrer"
+              aria-label="Facebook"
+              className="rv-btn-ghost p-2 rounded-full"
+            >
+              <FacebookIcon size={16} />
+            </a>
+            <a
+              href={event.whatsappLink}
+              target="_blank"
+              rel="noreferrer"
+              aria-label="WhatsApp community"
+              className="rv-btn-ghost p-2 rounded-full"
+            >
+              <MessageCircle size={16} />
+            </a>
+            <button
+              type="button"
+              onClick={() => {
+                setAdminModalOpen(true);
+                setAdminMsg("");
+                setAdminErr("");
+              }}
+              className="rv-btn-ghost inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs"
+            >
+              {adminUnlocked ? <Unlock size={14} /> : <Lock size={14} />}
+              <span>Admin</span>
+            </button>
+          </div>
         </div>
       </footer>
 
-      {/* REGISTRATION SUCCESS POP-UP MODAL */}
+      {/* REGISTRATION SUCCESS POP-UP */}
       {successPopup && (
         <div
           onClick={() => setSuccessPopup(null)}
-          className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border border-emerald-900/10 text-center space-y-5 text-emerald-950"
+            className="rv-surface rv-bc rv-text max-w-md w-full p-6 sm:p-7 rounded-3xl shadow-2xl border text-center space-y-5"
           >
-            <div className="w-14 h-14 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto">
+            <div className="rv-ok w-14 h-14 rounded-full flex items-center justify-center mx-auto">
               <CheckCircle2 size={32} />
             </div>
 
             <div className="space-y-1.5">
-              <span className="text-xs font-bold uppercase tracking-widest text-amber-700">
-                Spot Confirmed
-              </span>
-              <h3 className="text-2xl font-extrabold">
-                Successfully Registered!
-              </h3>
-              <p className="text-sm text-emerald-900/80">
+              <p className="rv-accent-text text-sm font-medium">Spot confirmed</p>
+              <h3 className="rv-display rv-head text-2xl font-extrabold">You’re registered!</h3>
+              <p className="rv-body text-sm">
                 Welcome to Kalyani Runverse,{" "}
-                <strong className="text-emerald-950">{successPopup.name}</strong>!
-                Sunday subah ground par milte hain.
+                <strong className="rv-head">{successPopup.name}</strong>. See you
+                on Sunday morning.
               </p>
             </div>
 
-            <div className="bg-emerald-50/90 border border-emerald-200/70 rounded-2xl p-4 text-left text-xs space-y-1.5">
-              <p>
-                <strong>Age:</strong> {successPopup.age} yrs
-              </p>
-              <p>
-                <strong>Coming From:</strong> {successPopup.comingFrom}
-              </p>
-              <p>
-                <strong>Group:</strong> {successPopup.category}
-              </p>
-              <p>
-                <strong>Session:</strong> {event.runDate} • {event.reportingTime}
-              </p>
-              <p>
-                <strong>Spot:</strong> {event.location}
-              </p>
+            <div className="rv-soft rv-bc rv-body border rounded-2xl p-4 text-left text-xs space-y-1.5">
+              <p><strong className="rv-head">Age:</strong> {successPopup.age} yrs</p>
+              <p><strong className="rv-head">Coming from:</strong> {successPopup.comingFrom}</p>
+              <p><strong className="rv-head">Group:</strong> {successPopup.category}</p>
+              <p><strong className="rv-head">Session:</strong> {event.runDate}, {event.reportingTime}</p>
+              <p><strong className="rv-head">Venue:</strong> {event.location}</p>
             </div>
 
             <div className="flex flex-col sm:flex-row gap-3 pt-1">
@@ -1294,15 +1437,15 @@ export default function HomePage() {
                 href={event.whatsappLink}
                 target="_blank"
                 rel="noreferrer"
-                className="flex-1 inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition"
+                className="rv-btn-primary flex-1 inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs"
               >
                 <MessageCircle size={16} />
-                <span>Join WhatsApp Group</span>
+                <span>Join WhatsApp group</span>
               </a>
               <button
                 type="button"
                 onClick={() => setSuccessPopup(null)}
-                className="py-3 px-5 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-emerald-950 text-xs font-bold transition"
+                className="rv-btn-ghost py-3 px-5 rounded-xl text-xs"
               >
                 Done
               </button>
@@ -1311,15 +1454,15 @@ export default function HomePage() {
         </div>
       )}
 
-      {/* FULL-SCREEN IMAGE LIGHTBOX MODAL */}
+      {/* IMAGE LIGHTBOX */}
       {lightboxItem && (
         <div
           onClick={() => setLightboxItem(null)}
-          className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4"
+          className="fixed inset-0 z-50 bg-black/90 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="relative max-w-4xl w-full bg-emerald-950 rounded-2xl overflow-hidden shadow-2xl border border-white/15"
+            className="relative max-w-4xl w-full bg-neutral-900 rounded-2xl overflow-hidden shadow-2xl border border-white/15"
           >
             <button
               type="button"
@@ -1336,34 +1479,33 @@ export default function HomePage() {
             />
             <div className="px-4 sm:px-5 py-3.5 text-white text-xs sm:text-sm font-medium flex items-center justify-between gap-2">
               <span className="truncate">{lightboxItem.caption}</span>
-              <span className="text-[11px] text-emerald-300 shrink-0">
-                Kalyani Runverse
-              </span>
+              <span className="text-[11px] text-neutral-400 shrink-0">Kalyani Runverse</span>
             </div>
           </div>
         </div>
       )}
 
-      {/* ADMIN CONTROL MODAL */}
+      {/* ADMIN MODAL */}
       {adminModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-          <div className="bg-white rounded-3xl max-w-4xl w-full max-h-[90vh] overflow-y-auto p-5 sm:p-8 shadow-2xl space-y-6 text-emerald-950">
-            <div className="flex items-center justify-between gap-3 border-b border-emerald-900/10 pb-4">
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+          <div className="rv-surface rv-bc rv-text rounded-3xl border max-w-4xl w-full max-h-[90vh] overflow-y-auto p-5 sm:p-8 shadow-2xl space-y-6">
+            <div className="rv-bc flex items-center justify-between gap-3 border-b pb-4">
               <div className="flex items-center gap-2.5 min-w-0">
-                <ShieldCheck className="text-emerald-700 shrink-0" size={24} />
+                <ShieldCheck className="rv-accent-text shrink-0" size={24} />
                 <div className="min-w-0">
-                  <h3 className="text-lg sm:text-xl font-extrabold truncate">
-                    Kalyani Runverse — Admin Portal
+                  <h3 className="rv-display rv-head text-lg sm:text-xl font-extrabold truncate">
+                    Kalyani Runverse Admin
                   </h3>
-                  <p className="text-xs text-emerald-800/75 truncate">
-                    Settings, photo upload/delete & runners Excel/PDF export.
+                  <p className="rv-muted text-xs truncate">
+                    Event settings, photos and the runners list (Excel / PDF).
                   </p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setAdminModalOpen(false)}
-                className="p-2 rounded-full hover:bg-emerald-100 shrink-0"
+                className="p-2 rounded-full hover:bg-[color:var(--soft)] shrink-0"
+                aria-label="Close admin"
               >
                 <X size={20} />
               </button>
@@ -1372,50 +1514,42 @@ export default function HomePage() {
             {!adminUnlocked ? (
               <form onSubmit={handleAdminLogin} className="space-y-4 max-w-sm">
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider mb-1">
-                    Admin PIN
-                  </label>
+                  <label className={labelCls}>Admin PIN</label>
                   <input
                     type="password"
                     required
                     value={adminPinInput}
                     onChange={(e) => setAdminPinInput(e.target.value)}
-                    placeholder="Enter Admin PIN"
-                    className="w-full px-4 py-3 rounded-xl border border-emerald-900/20 text-sm"
+                    placeholder="Enter admin PIN"
+                    className={inputCls}
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider mb-1">
-                    Admin Password
-                  </label>
+                  <label className={labelCls}>Admin password</label>
                   <input
                     type="password"
                     required
                     value={adminPasswordInput}
                     onChange={(e) => setAdminPasswordInput(e.target.value)}
-                    placeholder="Enter Admin Password"
-                    className="w-full px-4 py-3 rounded-xl border border-emerald-900/20 text-sm"
+                    placeholder="Enter admin password"
+                    className={inputCls}
                   />
                 </div>
                 {adminErr && (
-                  <p className="text-xs text-red-600 font-semibold">
-                    {adminErr}
-                  </p>
+                  <p className="rv-err text-xs font-semibold rounded-lg px-3 py-2">{adminErr}</p>
                 )}
                 <button
                   type="submit"
                   disabled={adminBusy}
-                  className="px-5 py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-sm font-bold"
+                  className="rv-btn-primary px-5 py-2.5 rounded-xl text-sm"
                 >
-                  {adminBusy ? "Verifying..." : "Unlock Admin Portal"}
+                  {adminBusy ? "Verifying..." : "Unlock admin"}
                 </button>
               </form>
             ) : (
               <div className="space-y-8">
-                <div className="flex items-center justify-between bg-emerald-50 px-4 py-2.5 rounded-xl text-xs">
-                  <span className="font-semibold text-emerald-900">
-                    Admin Session Active
-                  </span>
+                <div className="rv-soft rv-bc flex items-center justify-between border px-4 py-2.5 rounded-xl text-xs">
+                  <span className="rv-text font-semibold">Admin session active</span>
                   <button
                     type="button"
                     onClick={() => {
@@ -1423,218 +1557,149 @@ export default function HomePage() {
                       setAdminMsg("");
                       setAdminErr("");
                     }}
-                    className="text-red-600 font-bold hover:underline"
+                    className="font-bold hover:underline"
+                    style={{ color: "var(--err)" }}
                   >
                     Lock / Logout
                   </button>
                 </div>
 
                 {adminMsg && (
-                  <div className="p-3 rounded-xl bg-emerald-100 text-emerald-900 text-xs font-semibold">
-                    {adminMsg}
-                  </div>
+                  <div className="rv-ok p-3 rounded-xl text-xs font-semibold">{adminMsg}</div>
                 )}
                 {adminErr && (
-                  <div className="p-3 rounded-xl bg-red-100 text-red-800 text-xs font-semibold">
-                    {adminErr}
-                  </div>
+                  <div className="rv-err p-3 rounded-xl text-xs font-semibold">{adminErr}</div>
                 )}
 
-                {/* 1. Update Sunday Run & Registration Mode */}
+                {/* 1. Event settings */}
                 <form onSubmit={handleSaveEvent} className="space-y-4">
-                  <h4 className="font-bold text-base border-b pb-1">
-                    1. Sunday Run & Registration Settings
+                  <h4 className="rv-head rv-bc font-bold text-base border-b pb-2">
+                    1. Sunday run and registration settings
                   </h4>
 
                   <div className="grid sm:grid-cols-2 gap-4 text-sm">
                     <div>
-                      <label className="block text-xs font-bold mb-1">
-                        Event Title
-                      </label>
+                      <label className={labelCls}>Event title</label>
                       <input
                         type="text"
                         value={editEvent.title}
-                        onChange={(e) =>
-                          setEditEvent({ ...editEvent, title: e.target.value })
-                        }
-                        className="w-full px-3 py-2 rounded-lg border border-emerald-900/20"
+                        onChange={(e) => setEditEvent({ ...editEvent, title: e.target.value })}
+                        className={inputCls}
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-bold mb-1">
-                        Run Theme / Tagline
-                      </label>
+                      <label className={labelCls}>Run theme / tagline</label>
                       <input
                         type="text"
                         value={editEvent.theme}
-                        onChange={(e) =>
-                          setEditEvent({ ...editEvent, theme: e.target.value })
-                        }
-                        className="w-full px-3 py-2 rounded-lg border border-emerald-900/20"
+                        onChange={(e) => setEditEvent({ ...editEvent, theme: e.target.value })}
+                        className={inputCls}
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-bold mb-1">
-                        Date (e.g., 2026-12-13 or Sunday, 13 Dec)
-                      </label>
+                      <label className={labelCls}>Date (e.g., 2026-12-13 or Sunday, 13 Dec)</label>
                       <input
                         type="text"
                         value={editEvent.runDate}
-                        onChange={(e) =>
-                          setEditEvent({
-                            ...editEvent,
-                            runDate: e.target.value,
-                          })
-                        }
-                        className="w-full px-3 py-2 rounded-lg border border-emerald-900/20"
+                        onChange={(e) => setEditEvent({ ...editEvent, runDate: e.target.value })}
+                        className={inputCls}
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-bold mb-1">
-                        Reporting Time
-                      </label>
+                      <label className={labelCls}>Reporting time</label>
                       <input
                         type="text"
                         value={editEvent.reportingTime}
-                        onChange={(e) =>
-                          setEditEvent({
-                            ...editEvent,
-                            reportingTime: e.target.value,
-                          })
-                        }
-                        className="w-full px-3 py-2 rounded-lg border border-emerald-900/20"
+                        onChange={(e) => setEditEvent({ ...editEvent, reportingTime: e.target.value })}
+                        className={inputCls}
                       />
                     </div>
                     <div className="sm:col-span-2">
-                      <label className="block text-xs font-bold mb-1">
-                        Ground / Meeting Location
-                      </label>
+                      <label className={labelCls}>Venue / meeting location</label>
                       <input
                         type="text"
                         value={editEvent.location}
-                        onChange={(e) =>
-                          setEditEvent({
-                            ...editEvent,
-                            location: e.target.value,
-                          })
-                        }
-                        className="w-full px-3 py-2 rounded-lg border border-emerald-900/20"
+                        onChange={(e) => setEditEvent({ ...editEvent, location: e.target.value })}
+                        className={inputCls}
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-bold mb-1">
-                        Free Drinks / Perks Note
-                      </label>
+                      <label className={labelCls}>Free drinks / perks note</label>
                       <input
                         type="text"
                         value={editEvent.perksNote}
-                        onChange={(e) =>
-                          setEditEvent({
-                            ...editEvent,
-                            perksNote: e.target.value,
-                          })
-                        }
-                        className="w-full px-3 py-2 rounded-lg border border-emerald-900/20"
+                        onChange={(e) => setEditEvent({ ...editEvent, perksNote: e.target.value })}
+                        className={inputCls}
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-bold mb-1">
-                        Fun Tasks & Winner Gifts Note
-                      </label>
+                      <label className={labelCls}>Mini tasks and winner gifts note</label>
                       <input
                         type="text"
                         value={editEvent.tasksNote}
-                        onChange={(e) =>
-                          setEditEvent({
-                            ...editEvent,
-                            tasksNote: e.target.value,
-                          })
-                        }
-                        className="w-full px-3 py-2 rounded-lg border border-emerald-900/20"
+                        onChange={(e) => setEditEvent({ ...editEvent, tasksNote: e.target.value })}
+                        className={inputCls}
                       />
                     </div>
-
                     <div>
-                      <label className="block text-xs font-bold mb-1">
-                        Registration Mode
-                      </label>
+                      <label className={labelCls}>Registration mode</label>
                       <select
                         value={editEvent.registrationMode}
                         onChange={(e) =>
                           setEditEvent({
                             ...editEvent,
-                            registrationMode:
-                              e.target.value === "paid" ? "paid" : "free",
+                            registrationMode: e.target.value === "paid" ? "paid" : "free",
                           })
                         }
-                        className="w-full px-3 py-2 rounded-lg border border-emerald-900/20"
+                        className={inputCls}
                       >
-                        <option value="free">Free (Growth Mode)</option>
-                        <option value="paid">Paid Entry</option>
+                        <option value="free">Free (growth mode)</option>
+                        <option value="paid">Paid entry</option>
                       </select>
                     </div>
                     <div>
-                      <label className="block text-xs font-bold mb-1">
-                        Entry Fee (₹) — agar Paid hai toh
-                      </label>
+                      <label className={labelCls}>Entry fee (₹), if paid</label>
                       <input
                         type="number"
                         value={editEvent.entryFee}
-                        onChange={(e) =>
-                          setEditEvent({
-                            ...editEvent,
-                            entryFee: Number(e.target.value),
-                          })
-                        }
-                        className="w-full px-3 py-2 rounded-lg border border-emerald-900/20"
+                        onChange={(e) => setEditEvent({ ...editEvent, entryFee: Number(e.target.value) })}
+                        className={inputCls}
                       />
                     </div>
                     <div className="sm:col-span-2">
-                      <label className="block text-xs font-bold mb-1">
-                        Registration / Payment Note
-                      </label>
+                      <label className={labelCls}>Registration / payment note</label>
                       <input
                         type="text"
                         value={editEvent.paymentNote}
-                        onChange={(e) =>
-                          setEditEvent({
-                            ...editEvent,
-                            paymentNote: e.target.value,
-                          })
-                        }
-                        className="w-full px-3 py-2 rounded-lg border border-emerald-900/20"
+                        onChange={(e) => setEditEvent({ ...editEvent, paymentNote: e.target.value })}
+                        className={inputCls}
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-bold mb-1">
-                        WhatsApp Community Link
-                      </label>
+                      <label className={labelCls}>WhatsApp community link</label>
                       <input
                         type="url"
                         value={editEvent.whatsappLink}
-                        onChange={(e) =>
-                          setEditEvent({
-                            ...editEvent,
-                            whatsappLink: e.target.value,
-                          })
-                        }
-                        className="w-full px-3 py-2 rounded-lg border border-emerald-900/20"
+                        onChange={(e) => setEditEvent({ ...editEvent, whatsappLink: e.target.value })}
+                        className={inputCls}
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-bold mb-1">
-                        Instagram Link
-                      </label>
+                      <label className={labelCls}>Instagram page link</label>
                       <input
                         type="url"
                         value={editEvent.instagramLink}
-                        onChange={(e) =>
-                          setEditEvent({
-                            ...editEvent,
-                            instagramLink: e.target.value,
-                          })
-                        }
-                        className="w-full px-3 py-2 rounded-lg border border-emerald-900/20"
+                        onChange={(e) => setEditEvent({ ...editEvent, instagramLink: e.target.value })}
+                        className={inputCls}
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className={labelCls}>Facebook page link</label>
+                      <input
+                        type="url"
+                        value={editEvent.facebookLink}
+                        onChange={(e) => setEditEvent({ ...editEvent, facebookLink: e.target.value })}
+                        className={inputCls}
                       />
                     </div>
                   </div>
@@ -1642,30 +1707,28 @@ export default function HomePage() {
                   <button
                     type="submit"
                     disabled={adminBusy}
-                    className="px-5 py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 disabled:opacity-60 text-white text-sm font-bold"
+                    className="rv-btn-primary px-5 py-2.5 rounded-xl disabled:opacity-60 text-sm"
                   >
-                    {adminBusy ? "Saving..." : "Save Sunday Run Changes"}
+                    {adminBusy ? "Saving..." : "Save changes"}
                   </button>
                 </form>
 
-                {/* 2. Direct Photo Upload & Delete */}
+                {/* 2. Gallery */}
                 <div className="space-y-4">
-                  <h4 className="font-bold text-base border-b pb-1 flex items-center gap-2">
+                  <h4 className="rv-head rv-bc font-bold text-base border-b pb-2 flex items-center gap-2">
                     <ImageIcon size={18} />
-                    <span>2. Upload & Delete Gallery Photos</span>
+                    <span>2. Upload and delete gallery photos</span>
                   </h4>
 
                   <form
                     onSubmit={handleUploadGallery}
-                    className="space-y-3 bg-emerald-50/70 p-4 rounded-2xl border border-emerald-900/10"
+                    className="rv-soft rv-bc space-y-3 p-4 rounded-2xl border"
                   >
                     <div className="flex flex-wrap items-center gap-3">
-                      <label className="cursor-pointer inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-emerald-800/30 hover:bg-emerald-100 text-emerald-950 text-xs font-bold shadow-sm transition">
-                        <Upload size={16} className="text-emerald-700" />
+                      <label className="rv-btn-ghost cursor-pointer inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs">
+                        <Upload size={16} className="rv-accent-text" />
                         <span>
-                          {selectedFileName
-                            ? `Selected: ${selectedFileName}`
-                            : "Choose Photo From Device"}
+                          {selectedFileName ? `Selected: ${selectedFileName}` : "Choose photo from device"}
                         </span>
                         <input
                           type="file"
@@ -1680,17 +1743,17 @@ export default function HomePage() {
                         required
                         value={newPhotoCaption}
                         onChange={(e) => setNewPhotoCaption(e.target.value)}
-                        placeholder="Photo Caption (e.g., Sunday #1 Riverfront Squad)"
-                        className="flex-1 min-w-50 px-3.5 py-2.5 rounded-xl bg-white border border-emerald-900/20 text-xs"
+                        placeholder="Photo caption (e.g., Sunday #1 community squad)"
+                        className="rv-input flex-1 min-w-[12rem] px-3.5 py-2.5 rounded-xl text-xs"
                       />
 
                       <button
                         type="submit"
                         disabled={adminBusy || !selectedImageData}
-                        className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white text-xs font-bold shadow-sm transition"
+                        className="rv-btn-primary inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl disabled:opacity-50 text-xs"
                       >
                         <Upload size={15} />
-                        <span>{adminBusy ? "Uploading..." : "Upload Photo"}</span>
+                        <span>{adminBusy ? "Uploading..." : "Upload photo"}</span>
                       </button>
                     </div>
 
@@ -1699,22 +1762,21 @@ export default function HomePage() {
                         <img
                           src={selectedImageData}
                           alt="Preview"
-                          className="w-16 h-16 rounded-lg object-cover border border-emerald-900/20"
+                          className="w-16 h-16 rounded-lg object-cover border border-[color:var(--border-strong)]"
                         />
-                        <span className="text-xs text-emerald-800">
-                          Ready to upload! Caption likh kar <strong>Upload Photo</strong> dabao.
+                        <span className="rv-body text-xs">
+                          Ready to upload. Add a caption and click <strong className="rv-head">Upload photo</strong>.
                         </span>
                       </div>
                     )}
                   </form>
 
-                  {/* Existing Uploaded Photos with Delete Button */}
                   {gallery.length > 0 ? (
                     <div className="grid sm:grid-cols-2 gap-3 max-h-60 overflow-y-auto">
                       {gallery.map((g) => (
                         <div
                           key={g._id}
-                          className="flex items-center justify-between gap-3 bg-emerald-50 p-2.5 rounded-xl border border-emerald-900/10"
+                          className="rv-soft rv-bc flex items-center justify-between gap-3 p-2.5 rounded-xl border"
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
                             <img
@@ -1722,15 +1784,13 @@ export default function HomePage() {
                               alt={g.caption}
                               className="w-12 h-12 rounded-lg object-cover shrink-0"
                             />
-                            <span className="text-xs font-semibold truncate">
-                              {g.caption}
-                            </span>
+                            <span className="rv-text text-xs font-semibold truncate">{g.caption}</span>
                           </div>
                           <button
                             type="button"
                             onClick={() => handleDeleteGallery(g._id)}
                             disabled={adminBusy}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-red-100 hover:bg-red-200 text-red-700 text-xs font-bold shrink-0"
+                            className="rv-danger inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold shrink-0"
                           >
                             <Trash2 size={14} />
                             <span>Delete</span>
@@ -1739,17 +1799,15 @@ export default function HomePage() {
                       ))}
                     </div>
                   ) : (
-                    <p className="text-xs text-emerald-800/70">
-                      Abhi koi custom photo upload nahi hui hai.
-                    </p>
+                    <p className="rv-muted text-xs">No custom photos uploaded yet.</p>
                   )}
                 </div>
 
-                {/* 3. Registered Runners Table + Excel & PDF Export */}
+                {/* 3. Runners table */}
                 <div className="space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-2">
-                    <h4 className="font-bold text-base">
-                      3. Registered Runners ({registrations.length})
+                  <div className="rv-bc flex flex-wrap items-center justify-between gap-3 border-b pb-2">
+                    <h4 className="rv-head font-bold text-base">
+                      3. Registered runners ({registrations.length})
                     </h4>
 
                     {registrations.length > 0 && (
@@ -1757,18 +1815,18 @@ export default function HomePage() {
                         <button
                           type="button"
                           onClick={handleDownloadExcel}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-sm transition"
+                          className="rv-btn-ghost inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs"
                         >
-                          <FileSpreadsheet size={15} />
+                          <FileSpreadsheet size={15} className="rv-accent-text" />
                           <span>Download Excel</span>
                         </button>
 
                         <button
                           type="button"
                           onClick={handleDownloadPDF}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-sm transition"
+                          className="rv-btn-ghost inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs"
                         >
-                          <FileText size={15} />
+                          <FileText size={15} className="rv-accent-text" />
                           <span>Download PDF</span>
                         </button>
                       </div>
@@ -1776,57 +1834,38 @@ export default function HomePage() {
                   </div>
 
                   {registrations.length === 0 ? (
-                    <p className="text-xs text-emerald-800/70">
-                      Abhi tak koi registration nahi aaya hai.
-                    </p>
+                    <p className="rv-muted text-xs">No registrations yet.</p>
                   ) : (
-                    <div className="overflow-x-auto rounded-xl border border-emerald-900/15 max-h-72 overflow-y-auto">
+                    <div className="rv-bc overflow-x-auto rounded-xl border max-h-72 overflow-y-auto">
                       <table className="w-full text-left border-collapse text-xs">
-                        <thead className="bg-emerald-900 text-white sticky top-0">
+                        <thead className="rv-bg2 rv-head sticky top-0">
                           <tr>
                             <th className="py-2.5 px-3">#</th>
-                            <th className="py-2.5 px-3">Full Name</th>
+                            <th className="py-2.5 px-3">Full name</th>
                             <th className="py-2.5 px-3">WhatsApp</th>
                             <th className="py-2.5 px-3">Age</th>
-                            <th className="py-2.5 px-3">Coming From</th>
-                            <th className="py-2.5 px-3">Group / Pace</th>
+                            <th className="py-2.5 px-3">Coming from</th>
+                            <th className="py-2.5 px-3">Group / pace</th>
                             <th className="py-2.5 px-3">Email</th>
                             <th className="py-2.5 px-3 text-right">Action</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-emerald-900/10 bg-white">
+                        <tbody className="rv-divide divide-y rv-surface">
                           {registrations.map((r, index) => (
-                            <tr
-                              key={r._id}
-                              className="hover:bg-emerald-50/80 transition"
-                            >
-                              <td className="py-2.5 px-3 font-semibold text-emerald-800">
-                                {index + 1}
-                              </td>
-                              <td className="py-2.5 px-3 font-bold text-emerald-950 whitespace-nowrap">
-                                {r.name}
-                              </td>
-                              <td className="py-2.5 px-3 whitespace-nowrap">
-                                {r.phone}
-                              </td>
-                              <td className="py-2.5 px-3 whitespace-nowrap">
-                                {r.age || "-"}
-                              </td>
-                              <td className="py-2.5 px-3">
-                                {r.comingFrom || "-"}
-                              </td>
-                              <td className="py-2.5 px-3 text-emerald-800 font-medium">
-                                {r.category}
-                              </td>
-                              <td className="py-2.5 px-3 text-emerald-700">
-                                {r.email || "-"}
-                              </td>
+                            <tr key={r._id} className="hover:bg-[color:var(--soft)] transition">
+                              <td className="rv-accent-text py-2.5 px-3 font-semibold">{index + 1}</td>
+                              <td className="rv-head py-2.5 px-3 font-bold whitespace-nowrap">{r.name}</td>
+                              <td className="rv-body py-2.5 px-3 whitespace-nowrap">{r.phone}</td>
+                              <td className="rv-body py-2.5 px-3 whitespace-nowrap">{r.age || "-"}</td>
+                              <td className="rv-body py-2.5 px-3">{r.comingFrom || "-"}</td>
+                              <td className="rv-body py-2.5 px-3">{r.category}</td>
+                              <td className="rv-muted py-2.5 px-3">{r.email || "-"}</td>
                               <td className="py-2.5 px-3 text-right whitespace-nowrap">
                                 <button
                                   type="button"
                                   onClick={() => handleDeleteRegistration(r._id)}
-                                  className="inline-flex items-center gap-1 px-2 py-1 rounded bg-red-100 hover:bg-red-200 text-red-700 font-bold"
-                                  title="Remove Runner"
+                                  className="rv-danger inline-flex items-center gap-1 px-2 py-1 rounded font-bold"
+                                  title="Remove runner"
                                 >
                                   <Trash2 size={13} />
                                   <span>Delete</span>
