@@ -103,7 +103,7 @@ const WHO_CAN_JOIN = [
   "Seniors",
 ];
 
-const inputCls = "rv-input w-full px-4 py-3 rounded-xl text-sm";
+const inputCls = "rv-input w-full px-4 py-3 rounded-xl text-base sm:text-sm";
 const labelCls = "rv-muted block text-xs font-semibold mb-1.5";
 
 function InstagramIcon({ size = 18 }: { size?: number }) {
@@ -656,6 +656,12 @@ export default function HomePage() {
           --header-bg:rgba(10,16,14,.85); --footer:#070c0a; --glow:rgba(52,211,153,.10);
           --ok:#6ee7b7; --ok-soft:rgba(52,211,153,.12); --err:#fca5a5; --err-soft:rgba(248,113,113,.12);
           --shadow:rgba(0,0,0,.45);
+          --c1:#5eead4; --c1-soft:rgba(94,234,212,.12); --c1-line:rgba(94,234,212,.30);
+          --c2:#fbbf24; --c2-soft:rgba(251,191,36,.12); --c2-line:rgba(251,191,36,.32);
+          --c3:#93c5fd; --c3-soft:rgba(147,197,253,.12); --c3-line:rgba(147,197,253,.30);
+          --glow2:rgba(251,191,36,.07);
+          --brand-grad:linear-gradient(90deg,#6ee7b7 0%,#5eead4 45%,#fcd34d 100%);
+          --ig:#f472b6; --fb:#60a5fa;
           font-family:'DM Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
           background:var(--bg); color:var(--text); color-scheme:dark;
           transition:background-color .25s ease,color .25s ease;
@@ -669,6 +675,12 @@ export default function HomePage() {
           --header-bg:rgba(245,248,244,.88); --footer:#e3eae2; --glow:rgba(16,185,129,.12);
           --ok:#047857; --ok-soft:rgba(16,185,129,.12); --err:#b91c1c; --err-soft:rgba(220,38,38,.10);
           --shadow:rgba(16,40,28,.15);
+          --c1:#0f766e; --c1-soft:rgba(15,118,110,.10); --c1-line:rgba(15,118,110,.28);
+          --c2:#b45309; --c2-soft:rgba(245,163,11,.14); --c2-line:rgba(180,83,9,.30);
+          --c3:#1d4ed8; --c3-soft:rgba(29,78,216,.08); --c3-line:rgba(29,78,216,.25);
+          --glow2:rgba(245,163,11,.16);
+          --brand-grad:linear-gradient(90deg,#047857 0%,#0f766e 50%,#b45309 100%);
+          --ig:#c13584; --fb:#1877f2;
           color-scheme:light;
         }
         .rv-display { font-family:'Bricolage Grotesque','DM Sans',system-ui,sans-serif; letter-spacing:-0.02em; }
@@ -685,7 +697,7 @@ export default function HomePage() {
         .rv-accent-pill { color:var(--accent-text); background:var(--accent-soft); border:1px solid var(--accent-line); }
         .rv-header { background:var(--header-bg); }
         .rv-footer { background:var(--footer); }
-        .rv-glow { background:radial-gradient(ellipse at top,var(--glow),transparent 60%); }
+        .rv-glow { background:radial-gradient(600px 320px at 12% 0%,var(--glow),transparent 70%),radial-gradient(520px 300px at 92% 8%,var(--glow2),transparent 70%); }
         .rv-shadow { box-shadow:0 24px 60px -24px var(--shadow); }
         .rv-btn-primary { background:var(--accent); color:var(--on-accent); font-weight:700; transition:background-color .2s ease; }
         .rv-btn-primary:hover { background:var(--accent-hover); }
@@ -699,6 +711,18 @@ export default function HomePage() {
         .rv-err { color:var(--err); background:var(--err-soft); border:1px solid var(--err-soft); }
         .rv-danger { color:var(--err); background:var(--err-soft); }
         .rv-link:hover { color:var(--head); }
+        .rv-tint-1 { color:var(--c1); background:var(--c1-soft); border:1px solid var(--c1-line); }
+        .rv-tint-2 { color:var(--c2); background:var(--c2-soft); border:1px solid var(--c2-line); }
+        .rv-tint-3 { color:var(--c3); background:var(--c3-soft); border:1px solid var(--c3-line); }
+        .rv-tc-1 { color:var(--c1); } .rv-tc-2 { color:var(--c2); } .rv-tc-3 { color:var(--c3); }
+        .rv-top-1 { box-shadow:inset 0 3px 0 var(--c1); }
+        .rv-top-2 { box-shadow:inset 0 3px 0 var(--c2); }
+        .rv-top-3 { box-shadow:inset 0 3px 0 var(--c3); }
+        .rv-brand-grad { background:var(--brand-grad); -webkit-background-clip:text; background-clip:text; color:transparent; -webkit-text-fill-color:transparent; }
+        .rv-ig { color:var(--ig); display:inline-flex; }
+        .rv-fb { color:var(--fb); display:inline-flex; }
+        .rv-root { -webkit-text-size-adjust:100%; }
+        @media (prefers-reduced-motion: reduce) { .rv-root * { transition:none !important; animation:none !important; } }
       `}</style>
 
       {/* Soft background glow */}
@@ -715,7 +739,7 @@ export default function HomePage() {
           >
             <InstagramIcon size={15} />
             <span className="truncate">
-              Follow us on Instagram for event updates
+              Follow us on Instagram<span className="hidden sm:inline"> for event updates</span>
             </span>
           </a>
           <div className="flex items-center gap-3 shrink-0">
@@ -862,9 +886,18 @@ export default function HomePage() {
                 Free entry, open to all ages
               </p>
 
-              <h1 className="rv-display rv-head text-5xl sm:text-6xl lg:text-7xl font-extrabold leading-[1.02]">
-                No more boring Sundays.
+              <h1 className="rv-display font-extrabold leading-[0.95] break-words">
+                <span className="rv-head block text-6xl sm:text-7xl lg:text-8xl">
+                  Kalyani
+                </span>
+                <span className="rv-brand-grad block text-6xl sm:text-7xl lg:text-8xl pb-1">
+                  Runverse
+                </span>
               </h1>
+
+              <p className="rv-display rv-head text-2xl sm:text-3xl font-bold leading-snug">
+                No more boring Sundays.
+              </p>
 
               <p className="rv-body text-base sm:text-lg max-w-xl leading-relaxed">
                 Kalyani Runverse is a weekly community run for Kalyani,
@@ -939,22 +972,20 @@ export default function HomePage() {
                 <div className="p-5 sm:p-6 space-y-4">
                   <p className="rv-body text-sm leading-relaxed">{event.theme}</p>
 
-                  <div className="space-y-3 text-sm">
-                    <div className="flex items-center gap-3">
-                      <Calendar size={17} className="rv-accent-text shrink-0" />
-                      <span className="rv-muted">Date</span>
-                      <span className="rv-head font-semibold ml-auto text-right">{event.runDate}</span>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <Clock size={17} className="rv-accent-text shrink-0" />
-                      <span className="rv-muted">Reporting time</span>
-                      <span className="rv-head font-semibold ml-auto text-right">{event.reportingTime}</span>
-                    </div>
-                    <div className="flex items-start gap-3">
-                      <MapPin size={17} className="rv-accent-text shrink-0 mt-0.5" />
-                      <span className="rv-muted">Venue</span>
-                      <span className="rv-head font-semibold ml-auto text-right">{event.location}</span>
-                    </div>
+                  <div className="space-y-3.5 text-sm">
+                    {[
+                      { icon: <Calendar size={17} />, label: "Date", value: event.runDate },
+                      { icon: <Clock size={17} />, label: "Reporting time", value: event.reportingTime },
+                      { icon: <MapPin size={17} />, label: "Venue", value: event.location },
+                    ].map((row) => (
+                      <div key={row.label} className="flex items-start gap-3">
+                        <span className="rv-accent-text shrink-0 mt-0.5">{row.icon}</span>
+                        <div className="min-w-0">
+                          <span className="rv-muted text-xs block">{row.label}</span>
+                          <span className="rv-head font-semibold break-words">{row.value}</span>
+                        </div>
+                      </div>
+                    ))}
                   </div>
 
                   <div className="rv-accent-text pt-1 flex items-center justify-between text-sm font-semibold">
@@ -974,29 +1005,32 @@ export default function HomePage() {
               {[
                 {
                   icon: <Coffee size={24} />,
+                  n: 1,
                   tag: "Post-run hydration",
                   title: "Free drinks",
                   text: "Electrolyte and lemon-mint drinks for every runner, completely free.",
                 },
                 {
                   icon: <Gift size={24} />,
+                  n: 2,
                   tag: "Every mini task",
                   title: "Winner gifts",
                   text: "Plank hold, relay and balance challenges. Every task has a winner and a gift.",
                 },
                 {
                   icon: <Users size={24} />,
+                  n: 3,
                   tag: "Walk, jog or run",
                   title: "All ages welcome",
                   text: "Kids, college students, families and seniors are all welcome. Pick your own pace, no race pressure.",
                 },
               ].map((item) => (
-                <div key={item.title} className="p-6 sm:p-8 space-y-4">
-                  <div className="rv-accent-pill w-12 h-12 rounded-xl flex items-center justify-center">
+                <div key={item.title} className={`rv-top-${item.n} p-6 sm:p-8 space-y-4`}>
+                  <div className={`rv-tint-${item.n} w-12 h-12 rounded-xl flex items-center justify-center`}>
                     {item.icon}
                   </div>
                   <div>
-                    <p className="rv-accent-text text-sm font-medium">{item.tag}</p>
+                    <p className={`rv-tc-${item.n} text-sm font-semibold`}>{item.tag}</p>
                     <h3 className="rv-display rv-head text-2xl font-bold mt-1">{item.title}</h3>
                   </div>
                   <p className="rv-body text-sm leading-relaxed">{item.text}</p>
@@ -1059,7 +1093,7 @@ export default function HomePage() {
                   key={step.title}
                   className="rv-surface rv-bc p-5 sm:p-6 rounded-2xl border flex gap-4"
                 >
-                  <div className="rv-display rv-accent-text border border-[color:var(--accent-line)] shrink-0 w-10 h-10 rounded-full flex items-center justify-center font-bold">
+                  <div className={`rv-display rv-tint-${(i % 3) + 1} shrink-0 w-10 h-10 rounded-full flex items-center justify-center font-bold`}>
                     {i + 1}
                   </div>
                   <div className="space-y-1.5">
@@ -1326,7 +1360,7 @@ export default function HomePage() {
               rel="noreferrer"
               className="rv-btn-ghost inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-full text-sm"
             >
-              <InstagramIcon size={19} />
+              <span className="rv-ig"><InstagramIcon size={19} /></span>
               <span>Follow on Instagram</span>
             </a>
 
@@ -1336,7 +1370,7 @@ export default function HomePage() {
               rel="noreferrer"
               className="rv-btn-ghost inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-full text-sm"
             >
-              <FacebookIcon size={19} />
+              <span className="rv-fb"><FacebookIcon size={19} /></span>
               <span>Like on Facebook</span>
             </a>
           </div>
@@ -1408,7 +1442,7 @@ export default function HomePage() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="rv-surface rv-bc rv-text max-w-md w-full p-6 sm:p-7 rounded-3xl shadow-2xl border text-center space-y-5"
+            className="rv-surface rv-bc rv-text max-w-md w-full max-h-[90vh] overflow-y-auto p-6 sm:p-7 rounded-3xl shadow-2xl border text-center space-y-5"
           >
             <div className="rv-ok w-14 h-14 rounded-full flex items-center justify-center mx-auto">
               <CheckCircle2 size={32} />
@@ -1488,7 +1522,7 @@ export default function HomePage() {
       {/* ADMIN MODAL */}
       {adminModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-          <div className="rv-surface rv-bc rv-text rounded-3xl border max-w-4xl w-full max-h-[90vh] overflow-y-auto p-5 sm:p-8 shadow-2xl space-y-6">
+          <div className="rv-surface rv-bc rv-text rounded-3xl border max-w-4xl w-full max-h-[92vh] overflow-y-auto p-5 sm:p-8 shadow-2xl space-y-6">
             <div className="rv-bc flex items-center justify-between gap-3 border-b pb-4">
               <div className="flex items-center gap-2.5 min-w-0">
                 <ShieldCheck className="rv-accent-text shrink-0" size={24} />
@@ -1744,7 +1778,7 @@ export default function HomePage() {
                         value={newPhotoCaption}
                         onChange={(e) => setNewPhotoCaption(e.target.value)}
                         placeholder="Photo caption (e.g., Sunday #1 community squad)"
-                        className="rv-input flex-1 min-w-[12rem] px-3.5 py-2.5 rounded-xl text-xs"
+                        className="rv-input flex-1 min-w-[12rem] px-3.5 py-2.5 rounded-xl text-base sm:text-xs"
                       />
 
                       <button
