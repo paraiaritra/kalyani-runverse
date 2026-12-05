@@ -9,6 +9,7 @@ export async function POST(req: NextRequest) {
     const name = String(body.name || "").trim();
     const phone = String(body.phone || "").trim();
     const age = String(body.age || "").trim();
+    const gender = String(body.gender || "").trim();
     const email = String(body.email || "").trim();
     const comingFrom = String(body.comingFrom || "").trim();
     const category = String(
@@ -29,6 +30,7 @@ export async function POST(req: NextRequest) {
       name,
       phone,
       age,
+      gender,
       email,
       comingFrom,
       category,

@@ -9,7 +9,6 @@ import {
   Trophy,
   HeartPulse,
   Users,
-  Camera,
   MessageCircle,
   Lock,
   Unlock,
@@ -27,6 +26,7 @@ import {
   FileText,
   Sun,
   Moon,
+  Camera,
 } from "lucide-react";
 
 interface EventConfigType {
@@ -37,6 +37,7 @@ interface EventConfigType {
   location: string;
   perksNote: string;
   tasksNote: string;
+  paceOptions: string[];
   registrationMode: "free" | "paid";
   entryFee: number;
   paymentNote: string;
@@ -56,6 +57,7 @@ interface RegistrationType {
   name: string;
   phone: string;
   age: string;
+  gender?: string;
   email?: string;
   comingFrom: string;
   category: string;
@@ -66,10 +68,19 @@ interface RegistrationType {
 interface ConfirmedRunnerPopup {
   name: string;
   age: string;
+  gender: string;
   comingFrom: string;
   category: string;
   mode: "free" | "paid";
 }
+
+const DEFAULT_PACE_OPTIONS = [
+  "All-Rounder (Walk + Jog + Fun Tasks)",
+  "Kids & Seniors Friendly Walk / Light Jog",
+  "3K / Walk + Light Jog (First Timers)",
+  "5K / Beginner Friendly Run",
+  "7K+ / Regular Pace Run",
+];
 
 const DEFAULT_EVENT: EventConfigType = {
   title: "Runverse Sunday Run",
@@ -79,6 +90,7 @@ const DEFAULT_EVENT: EventConfigType = {
   location: "To be announced (Kalyani, Haringhata or Barajaguli)",
   perksNote: "Free electrolyte and lemon-mint drinks for every runner after the run",
   tasksNote: "Fun mini tasks and relay games, with gifts for the winners",
+  paceOptions: DEFAULT_PACE_OPTIONS,
   registrationMode: "free",
   entryFee: 0,
   paymentNote: "Entry is free for now. If paid passes start later, we will announce it here first.",
@@ -191,6 +203,19 @@ function escapeHtml(str: string) {
     .replace(/"/g, "&quot;");
 }
 
+function normalizeEvent(raw: Partial<EventConfigType>): EventConfigType {
+  const options =
+    Array.isArray(raw.paceOptions) && raw.paceOptions.length > 0
+      ? raw.paceOptions.map((o) => String(o).trim()).filter(Boolean)
+      : DEFAULT_PACE_OPTIONS;
+
+  return {
+    ...DEFAULT_EVENT,
+    ...raw,
+    paceOptions: options.length > 0 ? options : DEFAULT_PACE_OPTIONS,
+  };
+}
+
 export default function HomePage() {
   const [event, setEvent] = useState<EventConfigType>(DEFAULT_EVENT);
   const [gallery, setGallery] = useState<GalleryItemType[]>([]);
@@ -207,10 +232,11 @@ export default function HomePage() {
   const [runnerName, setRunnerName] = useState("");
   const [runnerPhone, setRunnerPhone] = useState("");
   const [runnerAge, setRunnerAge] = useState("");
+  const [runnerGender, setRunnerGender] = useState("");
   const [runnerEmail, setRunnerEmail] = useState("");
   const [runnerComingFrom, setRunnerComingFrom] = useState("");
   const [runnerCategory, setRunnerCategory] = useState(
-    "All-Rounder (Walk + Jog + Tasks)"
+    DEFAULT_PACE_OPTIONS[0]
   );
   const [regSubmitting, setRegSubmitting] = useState(false);
   const [regError, setRegError] = useState("");
@@ -229,6 +255,9 @@ export default function HomePage() {
 
   // Editable Event State in Admin
   const [editEvent, setEditEvent] = useState<EventConfigType>(DEFAULT_EVENT);
+  const [paceOptionsText, setPaceOptionsText] = useState(
+    DEFAULT_PACE_OPTIONS.join(", ")
+  );
 
   // Direct Image Upload State in Admin
   const [selectedImageData, setSelectedImageData] = useState("");
@@ -279,8 +308,13 @@ export default function HomePage() {
       if (!res.ok) return;
 
       if (data.event) {
-        setEvent({ ...DEFAULT_EVENT, ...data.event });
-        setEditEvent({ ...DEFAULT_EVENT, ...data.event });
+        const normalized = normalizeEvent(data.event);
+        setEvent(normalized);
+        setEditEvent(normalized);
+        setPaceOptionsText(normalized.paceOptions.join(", "));
+        setRunnerCategory((prev) =>
+          normalized.paceOptions.includes(prev) ? prev : normalized.paceOptions[0]
+        );
       }
       if (Array.isArray(data.gallery)) {
         setGallery(data.gallery);
@@ -306,6 +340,7 @@ export default function HomePage() {
 
     const submittedName = runnerName.trim();
     const submittedAge = runnerAge.trim();
+    const submittedGender = runnerGender.trim();
     const submittedComingFrom = runnerComingFrom.trim();
     const submittedCategory = runnerCategory;
 
@@ -317,6 +352,7 @@ export default function HomePage() {
           name: submittedName,
           phone: runnerPhone.trim(),
           age: submittedAge,
+          gender: submittedGender,
           email: runnerEmail.trim(),
           comingFrom: submittedComingFrom,
           category: submittedCategory,
@@ -329,11 +365,13 @@ export default function HomePage() {
         setRunnerName("");
         setRunnerPhone("");
         setRunnerAge("");
+        setRunnerGender("");
         setRunnerEmail("");
         setRunnerComingFrom("");
         setSuccessPopup({
           name: submittedName,
           age: submittedAge,
+          gender: submittedGender,
           comingFrom: submittedComingFrom,
           category: submittedCategory,
           mode: data.registration?.mode === "paid" ? "paid" : "free",
@@ -383,6 +421,18 @@ export default function HomePage() {
     setAdminMsg("");
     setAdminErr("");
     setAdminBusy(true);
+
+    const parsedOptions = paceOptionsText
+      .split(",")
+      .map((item) => item.trim())
+      .filter(Boolean);
+
+    const payloadEvent: EventConfigType = {
+      ...editEvent,
+      paceOptions:
+        parsedOptions.length > 0 ? parsedOptions : DEFAULT_PACE_OPTIONS,
+    };
+
     try {
       const res = await fetch("/api/admin", {
         method: "POST",
@@ -390,15 +440,20 @@ export default function HomePage() {
         body: JSON.stringify({
           token: adminToken,
           action: "updateEvent",
-          eventData: editEvent,
+          eventData: payloadEvent,
         }),
       });
       const data = await res.json();
       if (!res.ok) {
         setAdminErr(data.error || "Update failed");
       } else {
-        setEvent({ ...DEFAULT_EVENT, ...data.event });
-        setEditEvent({ ...DEFAULT_EVENT, ...data.event });
+        const normalized = normalizeEvent(data.event || payloadEvent);
+        setEvent(normalized);
+        setEditEvent(normalized);
+        setPaceOptionsText(normalized.paceOptions.join(", "));
+        setRunnerCategory((prev) =>
+          normalized.paceOptions.includes(prev) ? prev : normalized.paceOptions[0]
+        );
         setAdminMsg(data.message || "Sunday Run settings saved!");
       }
     } catch {
@@ -522,6 +577,7 @@ export default function HomePage() {
       "Full Name",
       "WhatsApp Number",
       "Age",
+      "Gender",
       "Coming From (Place)",
       "Group / Pace",
       "Email",
@@ -534,6 +590,7 @@ export default function HomePage() {
       r.name || "",
       r.phone || "",
       r.age || "",
+      r.gender || "",
       r.comingFrom || "",
       r.category || "",
       r.email || "",
@@ -577,6 +634,7 @@ export default function HomePage() {
           <td><strong>${escapeHtml(r.name || "")}</strong></td>
           <td>${escapeHtml(r.phone || "")}</td>
           <td>${escapeHtml(r.age || "-")}</td>
+          <td>${escapeHtml(r.gender || "-")}</td>
           <td>${escapeHtml(r.comingFrom || "-")}</td>
           <td>${escapeHtml(r.category || "")}</td>
           <td>${escapeHtml(r.email || "-")}</td>
@@ -609,6 +667,7 @@ export default function HomePage() {
               <th>Full Name</th>
               <th>WhatsApp</th>
               <th>Age</th>
+              <th>Gender</th>
               <th>Coming From</th>
               <th>Group / Pace</th>
               <th>Email</th>
@@ -628,6 +687,10 @@ export default function HomePage() {
   }
 
   const displayedGallery = gallery.length > 0 ? gallery : FALLBACK_GALLERY;
+  const activePaceOptions =
+    event.paceOptions && event.paceOptions.length > 0
+      ? event.paceOptions
+      : DEFAULT_PACE_OPTIONS;
 
   const instagramHref = event.instagramLink || DEFAULT_EVENT.instagramLink;
   const facebookHref = event.facebookLink || DEFAULT_EVENT.facebookLink;
@@ -1226,15 +1289,31 @@ export default function HomePage() {
                   </div>
 
                   <div>
-                    <label className={labelCls}>Email (optional)</label>
-                    <input
-                      type="email"
-                      value={runnerEmail}
-                      onChange={(e) => setRunnerEmail(e.target.value)}
-                      placeholder="you@example.com"
+                    <label className={labelCls}>Gender *</label>
+                    <select
+                      required
+                      value={runnerGender}
+                      onChange={(e) => setRunnerGender(e.target.value)}
                       className={inputCls}
-                    />
+                    >
+                      <option value="">Select gender</option>
+                      <option value="Male">Male</option>
+                      <option value="Female">Female</option>
+                      <option value="Other">Other</option>
+                      <option value="Prefer not to say">Prefer not to say</option>
+                    </select>
                   </div>
+                </div>
+
+                <div>
+                  <label className={labelCls}>Email (optional)</label>
+                  <input
+                    type="email"
+                    value={runnerEmail}
+                    onChange={(e) => setRunnerEmail(e.target.value)}
+                    placeholder="you@example.com"
+                    className={inputCls}
+                  />
                 </div>
 
                 <div>
@@ -1256,21 +1335,11 @@ export default function HomePage() {
                     onChange={(e) => setRunnerCategory(e.target.value)}
                     className={inputCls}
                   >
-                    <option value="All-Rounder (Walk + Jog + Tasks)">
-                      All-Rounder (Walk + Jog + Fun Tasks)
-                    </option>
-                    <option value="Kids & Seniors Friendly Walk / Light Jog">
-                      Kids & Seniors Friendly Walk / Light Jog
-                    </option>
-                    <option value="3K / Walk + Light Jog (First Timers)">
-                      3K / Walk + Light Jog (First Timers)
-                    </option>
-                    <option value="5K / Beginner Friendly">
-                      5K / Beginner Friendly Run
-                    </option>
-                    <option value="7K+ / Regular Pace">
-                      7K+ / Regular Pace Run
-                    </option>
+                    {activePaceOptions.map((opt) => (
+                      <option key={opt} value={opt}>
+                        {opt}
+                      </option>
+                    ))}
                   </select>
                 </div>
 
@@ -1460,6 +1529,7 @@ export default function HomePage() {
 
             <div className="rv-soft rv-bc rv-body border rounded-2xl p-4 text-left text-xs space-y-1.5">
               <p><strong className="rv-head">Age:</strong> {successPopup.age} yrs</p>
+              <p><strong className="rv-head">Gender:</strong> {successPopup.gender}</p>
               <p><strong className="rv-head">Coming from:</strong> {successPopup.comingFrom}</p>
               <p><strong className="rv-head">Group:</strong> {successPopup.category}</p>
               <p><strong className="rv-head">Session:</strong> {event.runDate}, {event.reportingTime}</p>
@@ -1675,6 +1745,18 @@ export default function HomePage() {
                         className={inputCls}
                       />
                     </div>
+                    <div className="sm:col-span-2">
+                      <label className={labelCls}>
+                        Pace / group options (comma separated)
+                      </label>
+                      <input
+                        type="text"
+                        value={paceOptionsText}
+                        onChange={(e) => setPaceOptionsText(e.target.value)}
+                        placeholder="All-Rounder (Walk + Jog + Fun Tasks), Kids & Seniors Friendly Walk / Light Jog, 3K / Walk + Light Jog (First Timers), 5K / Beginner Friendly Run, 7K+ / Regular Pace Run"
+                        className={inputCls}
+                      />
+                    </div>
                     <div>
                       <label className={labelCls}>Registration mode</label>
                       <select
@@ -1778,7 +1860,7 @@ export default function HomePage() {
                         value={newPhotoCaption}
                         onChange={(e) => setNewPhotoCaption(e.target.value)}
                         placeholder="Photo caption (e.g., Sunday #1 community squad)"
-                        className="rv-input flex-1 min-w-[12rem] px-3.5 py-2.5 rounded-xl text-base sm:text-xs"
+                        className="rv-input flex-1 min-w-48 px-3.5 py-2.5 rounded-xl text-base sm:text-xs"
                       />
 
                       <button
@@ -1796,7 +1878,7 @@ export default function HomePage() {
                         <img
                           src={selectedImageData}
                           alt="Preview"
-                          className="w-16 h-16 rounded-lg object-cover border border-[color:var(--border-strong)]"
+                          className="w-16 h-16 rounded-lg object-cover border border-(--border-strong)"
                         />
                         <span className="rv-body text-xs">
                           Ready to upload. Add a caption and click <strong className="rv-head">Upload photo</strong>.
@@ -1878,6 +1960,7 @@ export default function HomePage() {
                             <th className="py-2.5 px-3">Full name</th>
                             <th className="py-2.5 px-3">WhatsApp</th>
                             <th className="py-2.5 px-3">Age</th>
+                            <th className="py-2.5 px-3">Gender</th>
                             <th className="py-2.5 px-3">Coming from</th>
                             <th className="py-2.5 px-3">Group / pace</th>
                             <th className="py-2.5 px-3">Email</th>
@@ -1886,11 +1969,12 @@ export default function HomePage() {
                         </thead>
                         <tbody className="rv-divide divide-y rv-surface">
                           {registrations.map((r, index) => (
-                            <tr key={r._id} className="hover:bg-[color:var(--soft)] transition">
+                            <tr key={r._id} className="hover:bg-(--soft) transition">
                               <td className="rv-accent-text py-2.5 px-3 font-semibold">{index + 1}</td>
                               <td className="rv-head py-2.5 px-3 font-bold whitespace-nowrap">{r.name}</td>
                               <td className="rv-body py-2.5 px-3 whitespace-nowrap">{r.phone}</td>
                               <td className="rv-body py-2.5 px-3 whitespace-nowrap">{r.age || "-"}</td>
+                              <td className="rv-body py-2.5 px-3 whitespace-nowrap">{r.gender || "-"}</td>
                               <td className="rv-body py-2.5 px-3">{r.comingFrom || "-"}</td>
                               <td className="rv-body py-2.5 px-3">{r.category}</td>
                               <td className="rv-muted py-2.5 px-3">{r.email || "-"}</td>

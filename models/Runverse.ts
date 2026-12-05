@@ -8,17 +8,20 @@ export interface IEventConfig {
   location: string;
   perksNote: string;
   tasksNote: string;
+  paceOptions: string[];
   registrationMode: "free" | "paid";
   entryFee: number;
   paymentNote: string;
   whatsappLink: string;
   instagramLink: string;
+  facebookLink?: string;
 }
 
 export interface IRegistration {
   name: string;
   phone: string;
   age: string;
+  gender?: string;
   email?: string;
   comingFrom: string;
   category: string;
@@ -31,6 +34,14 @@ export interface IGalleryItem {
   caption: string;
   createdAt: Date;
 }
+
+export const DEFAULT_PACE_OPTIONS = [
+  "All-Rounder (Walk + Jog + Fun Tasks)",
+  "Kids & Seniors Friendly Walk / Light Jog",
+  "3K / Walk + Light Jog (First Timers)",
+  "5K / Beginner Friendly Run",
+  "7K+ / Regular Pace Run",
+];
 
 const EventConfigSchema = new Schema<IEventConfig>(
   {
@@ -57,6 +68,11 @@ const EventConfigSchema = new Schema<IEventConfig>(
       required: true,
       default: "Fun mini tasks & relay games — exciting gifts for task winners!",
     },
+    paceOptions: {
+      type: [String],
+      required: true,
+      default: DEFAULT_PACE_OPTIONS,
+    },
     registrationMode: {
       type: String,
       enum: ["free", "paid"],
@@ -75,6 +91,10 @@ const EventConfigSchema = new Schema<IEventConfig>(
       type: String,
       default: "https://www.instagram.com/",
     },
+    facebookLink: {
+      type: String,
+      default: "https://www.facebook.com/",
+    },
   },
   { timestamps: true }
 );
@@ -84,12 +104,13 @@ const RegistrationSchema = new Schema<IRegistration>(
     name: { type: String, required: true, trim: true },
     phone: { type: String, required: true, trim: true },
     age: { type: String, required: true, trim: true },
+    gender: { type: String, default: "", trim: true },
     email: { type: String, default: "", trim: true },
     comingFrom: { type: String, required: true, trim: true },
     category: {
       type: String,
       required: true,
-      default: "All-Rounder (Walk + Jog + Tasks)",
+      default: "All-Rounder (Walk + Jog + Fun Tasks)",
     },
     mode: { type: String, enum: ["free", "paid"], default: "free" },
   },
