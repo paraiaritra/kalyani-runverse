@@ -1,7 +1,13 @@
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
-import { EventConfig, GalleryItem, Registration } from "@/models/Runverse";
+import {
+  EventConfig,
+  GalleryItem,
+  Registration,
+  WaitlistEntry,
+  DEFAULT_PACE_OPTIONS,
+} from "@/models/Runverse";
 
 function getAdminSecret() {
   const pin = process.env.ADMIN_PIN || "1234";
@@ -11,7 +17,10 @@ function getAdminSecret() {
 
 function createSessionToken() {
   const secret = getAdminSecret();
-  return crypto.createHmac("sha256", secret).update("kalyani-runverse-admin").digest("hex");
+  return crypto
+    .createHmac("sha256", secret)
+    .update("kalyani-runverse-admin")
+    .digest("hex");
 }
 
 function isTokenValid(token: unknown) {
@@ -58,6 +67,16 @@ export async function POST(req: NextRequest) {
 
     if (action === "updateEvent") {
       const eventData = body.eventData || {};
+      const parsedPace = Array.isArray(eventData.paceOptions)
+        ? eventData.paceOptions.map((o: unknown) => String(o).trim()).filter(Boolean)
+        : DEFAULT_PACE_OPTIONS;
+
+      const overrideVal =
+        eventData.scheduleOverride === "open" ||
+        eventData.scheduleOverride === "closed"
+          ? eventData.scheduleOverride
+          : "auto";
+
       const updated = await EventConfig.findOneAndUpdate(
         {},
         {
@@ -68,12 +87,24 @@ export async function POST(req: NextRequest) {
           location: String(eventData.location || "").trim(),
           perksNote: String(eventData.perksNote || "").trim(),
           tasksNote: String(eventData.tasksNote || "").trim(),
+          paceOptions: parsedPace.length > 0 ? parsedPace : DEFAULT_PACE_OPTIONS,
           registrationMode:
             eventData.registrationMode === "paid" ? "paid" : "free",
           entryFee: Number(eventData.entryFee) || 0,
           paymentNote: String(eventData.paymentNote || "").trim(),
           whatsappLink: String(eventData.whatsappLink || "").trim(),
           instagramLink: String(eventData.instagramLink || "").trim(),
+          facebookLink: String(eventData.facebookLink || "").trim(),
+          closeDay:
+            typeof eventData.closeDay === "number" ? eventData.closeDay : 6,
+          closeTime: String(eventData.closeTime || "19:00").trim(),
+          reopenDay:
+            typeof eventData.reopenDay === "number" ? eventData.reopenDay : 0,
+          reopenTime: String(eventData.reopenTime || "14:00").trim(),
+          scheduleOverride: overrideVal,
+          contactEmail: String(
+            eventData.contactEmail || "kalyanirenvse@gmail.com"
+          ).trim(),
         },
         { new: true, upsert: true }
       );
@@ -81,7 +112,31 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({
         ok: true,
         event: updated,
-        message: "Sunday Run & registration settings saved to MongoDB.",
+        message: "Sunday Run & schedule settings saved to MongoDB.",
+      });
+    }
+
+    if (action === "toggleAttendance") {
+      const id = String(body.id || "").trim();
+      if (!id) {
+        return NextResponse.json(
+          { error: "Missing registration ID." },
+          { status: 400 }
+        );
+      }
+      const existing = await Registration.findById(id).lean();
+      if (!existing) {
+        return NextResponse.json(
+          { error: "Runner not found." },
+          { status: 404 }
+        );
+      }
+      const nextPresent = !Boolean(existing.present);
+      await Registration.findByIdAndUpdate(id, { present: nextPresent });
+      return NextResponse.json({
+        ok: true,
+        present: nextPresent,
+        message: nextPresent ? "Marked Present." : "Marked Absent.",
       });
     }
 
@@ -142,6 +197,21 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({
         ok: true,
         message: "Registration removed.",
+      });
+    }
+
+    if (action === "deleteWaitlist") {
+      const id = String(body.id || "").trim();
+      if (!id) {
+        return NextResponse.json(
+          { error: "Missing waitlist ID." },
+          { status: 400 }
+        );
+      }
+      await WaitlistEntry.findByIdAndDelete(id);
+      return NextResponse.json({
+        ok: true,
+        message: "Waitlist entry removed.",
       });
     }
 

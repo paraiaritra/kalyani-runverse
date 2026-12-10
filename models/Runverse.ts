@@ -1,5 +1,7 @@
 import mongoose, { Schema, Model } from "mongoose";
 
+export type ScheduleOverride = "auto" | "open" | "closed";
+
 export interface IEventConfig {
   title: string;
   theme: string;
@@ -15,6 +17,12 @@ export interface IEventConfig {
   whatsappLink: string;
   instagramLink: string;
   facebookLink?: string;
+  closeDay: number; // 6 = Saturday (JS getDay)
+  closeTime: string; // "19:00" (24h IST)
+  reopenDay: number; // 0 = Sunday (JS getDay)
+  reopenTime: string; // "14:00" (24h IST)
+  scheduleOverride: ScheduleOverride;
+  contactEmail: string;
 }
 
 export interface IRegistration {
@@ -26,6 +34,22 @@ export interface IRegistration {
   comingFrom: string;
   category: string;
   mode: "free" | "paid";
+  weekKey: string;
+  weekLabel: string;
+  present: boolean;
+  createdAt: Date;
+}
+
+export interface IWaitlistEntry {
+  name: string;
+  phone: string;
+  age: string;
+  gender?: string;
+  email?: string;
+  comingFrom: string;
+  category: string;
+  weekKey: string;
+  weekLabel: string;
   createdAt: Date;
 }
 
@@ -95,6 +119,19 @@ const EventConfigSchema = new Schema<IEventConfig>(
       type: String,
       default: "https://www.facebook.com/",
     },
+    closeDay: { type: Number, default: 6 },
+    closeTime: { type: String, default: "19:00" },
+    reopenDay: { type: Number, default: 0 },
+    reopenTime: { type: String, default: "14:00" },
+    scheduleOverride: {
+      type: String,
+      enum: ["auto", "open", "closed"],
+      default: "auto",
+    },
+    contactEmail: {
+      type: String,
+      default: "kalyanirenvse@gmail.com",
+    },
   },
   { timestamps: true }
 );
@@ -113,6 +150,28 @@ const RegistrationSchema = new Schema<IRegistration>(
       default: "All-Rounder (Walk + Jog + Fun Tasks)",
     },
     mode: { type: String, enum: ["free", "paid"], default: "free" },
+    weekKey: { type: String, required: true, index: true },
+    weekLabel: { type: String, required: true },
+    present: { type: Boolean, default: false },
+  },
+  { timestamps: { createdAt: true, updatedAt: false } }
+);
+
+const WaitlistEntrySchema = new Schema<IWaitlistEntry>(
+  {
+    name: { type: String, required: true, trim: true },
+    phone: { type: String, required: true, trim: true },
+    age: { type: String, required: true, trim: true },
+    gender: { type: String, default: "", trim: true },
+    email: { type: String, default: "", trim: true },
+    comingFrom: { type: String, required: true, trim: true },
+    category: {
+      type: String,
+      required: true,
+      default: "All-Rounder (Walk + Jog + Fun Tasks)",
+    },
+    weekKey: { type: String, required: true, index: true },
+    weekLabel: { type: String, required: true },
   },
   { timestamps: { createdAt: true, updatedAt: false } }
 );
@@ -132,6 +191,10 @@ export const EventConfig: Model<IEventConfig> =
 export const Registration: Model<IRegistration> =
   mongoose.models.Registration ||
   mongoose.model<IRegistration>("Registration", RegistrationSchema);
+
+export const WaitlistEntry: Model<IWaitlistEntry> =
+  mongoose.models.WaitlistEntry ||
+  mongoose.model<IWaitlistEntry>("WaitlistEntry", WaitlistEntrySchema);
 
 export const GalleryItem: Model<IGalleryItem> =
   mongoose.models.GalleryItem ||

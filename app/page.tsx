@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   MapPin,
   Calendar,
@@ -29,6 +29,8 @@ import {
   Camera,
 } from "lucide-react";
 
+type ScheduleOverrideType = "auto" | "open" | "closed";
+
 interface EventConfigType {
   title: string;
   theme: string;
@@ -44,6 +46,19 @@ interface EventConfigType {
   whatsappLink: string;
   instagramLink: string;
   facebookLink: string;
+  closeDay: number;
+  closeTime: string;
+  reopenDay: number;
+  reopenTime: string;
+  scheduleOverride: ScheduleOverrideType;
+  contactEmail: string;
+}
+
+interface CycleInfoType {
+  isOpen: boolean;
+  override: ScheduleOverrideType;
+  weekKey: string;
+  weekLabel: string;
 }
 
 interface GalleryItemType {
@@ -62,6 +77,23 @@ interface RegistrationType {
   comingFrom: string;
   category: string;
   mode: "free" | "paid";
+  weekKey?: string;
+  weekLabel?: string;
+  present?: boolean;
+  createdAt: string;
+}
+
+interface WaitlistItemType {
+  _id: string;
+  name: string;
+  phone: string;
+  age: string;
+  gender?: string;
+  email?: string;
+  comingFrom: string;
+  category: string;
+  weekKey?: string;
+  weekLabel?: string;
   createdAt: string;
 }
 
@@ -97,6 +129,12 @@ const DEFAULT_EVENT: EventConfigType = {
   whatsappLink: "https://chat.whatsapp.com/",
   instagramLink: "https://www.instagram.com/",
   facebookLink: "https://www.facebook.com/",
+  closeDay: 6,
+  closeTime: "19:00",
+  reopenDay: 0,
+  reopenTime: "14:00",
+  scheduleOverride: "auto",
+  contactEmail: "kalyanirenvse@gmail.com",
 };
 
 const FALLBACK_GALLERY: GalleryItemType[] = [
@@ -115,8 +153,46 @@ const WHO_CAN_JOIN = [
   "Seniors",
 ];
 
+const DAY_NAMES: Record<number, string> = {
+  0: "Sunday",
+  1: "Monday",
+  2: "Tuesday",
+  3: "Wednesday",
+  4: "Thursday",
+  5: "Friday",
+  6: "Saturday",
+};
+
+const GALLERY_PREVIEW_LIMIT = 3;
+
 const inputCls = "rv-input w-full px-4 py-3 rounded-xl text-base sm:text-sm";
 const labelCls = "rv-muted block text-xs font-semibold mb-1.5";
+
+function format12HrDisplay(time24?: string, fallback = "07:00 PM") {
+  if (!time24) return fallback;
+  const parts = time24.split(":");
+  const h = Number(parts[0]);
+  const m = Number(parts[1] || 0);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return fallback;
+  const suffix = h >= 12 ? "PM" : "AM";
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${String(h12).padStart(2, "0")}:${String(m).padStart(2, "0")} ${suffix}`;
+}
+
+function formatDateTimeIst(iso?: string) {
+  if (!iso) return "-";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "-";
+  return d.toLocaleString("en-IN", {
+    timeZone: "Asia/Kolkata",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  });
+}
 
 function InstagramIcon({ size = 18 }: { size?: number }) {
   return (
@@ -213,22 +289,37 @@ function normalizeEvent(raw: Partial<EventConfigType>): EventConfigType {
     ...DEFAULT_EVENT,
     ...raw,
     paceOptions: options.length > 0 ? options : DEFAULT_PACE_OPTIONS,
+    closeDay: typeof raw.closeDay === "number" ? raw.closeDay : 6,
+    closeTime: raw.closeTime || "19:00",
+    reopenDay: typeof raw.reopenDay === "number" ? raw.reopenDay : 0,
+    reopenTime: raw.reopenTime || "14:00",
+    scheduleOverride:
+      raw.scheduleOverride === "open" || raw.scheduleOverride === "closed"
+        ? raw.scheduleOverride
+        : "auto",
+    contactEmail: raw.contactEmail || "kalyanirenvse@gmail.com",
   };
 }
 
 export default function HomePage() {
   const [event, setEvent] = useState<EventConfigType>(DEFAULT_EVENT);
+  const [cycle, setCycle] = useState<CycleInfoType>({
+    isOpen: true,
+    override: "auto",
+    weekKey: "current",
+    weekLabel: "Current Cycle",
+  });
   const [gallery, setGallery] = useState<GalleryItemType[]>([]);
   const [registrations, setRegistrations] = useState<RegistrationType[]>([]);
+  const [waitlist, setWaitlist] = useState<WaitlistItemType[]>([]);
+  const [selectedWeekKey, setSelectedWeekKey] = useState<string>("CURRENT");
   const [loading, setLoading] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const nameInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Lightbox Modal for Enlarging Gallery Photos
   const [lightboxItem, setLightboxItem] = useState<GalleryItemType | null>(null);
 
-  // Registration Form State
   const [runnerName, setRunnerName] = useState("");
   const [runnerPhone, setRunnerPhone] = useState("");
   const [runnerAge, setRunnerAge] = useState("");
@@ -244,7 +335,18 @@ export default function HomePage() {
     null
   );
 
-  // Admin State
+  const [showWaitlistForm, setShowWaitlistForm] = useState(false);
+  const [wlName, setWlName] = useState("");
+  const [wlPhone, setWlPhone] = useState("");
+  const [wlAge, setWlAge] = useState("");
+  const [wlGender, setWlGender] = useState("");
+  const [wlEmail, setWlEmail] = useState("");
+  const [wlComingFrom, setWlComingFrom] = useState("");
+  const [wlCategory, setWlCategory] = useState(DEFAULT_PACE_OPTIONS[0]);
+  const [wlSubmitting, setWlSubmitting] = useState(false);
+  const [wlMessage, setWlMessage] = useState("");
+  const [wlError, setWlError] = useState("");
+
   const [adminModalOpen, setAdminModalOpen] = useState(false);
   const [adminPinInput, setAdminPinInput] = useState("");
   const [adminPasswordInput, setAdminPasswordInput] = useState("");
@@ -253,26 +355,32 @@ export default function HomePage() {
   const [adminErr, setAdminErr] = useState("");
   const [adminBusy, setAdminBusy] = useState(false);
 
-  // Editable Event State in Admin
   const [editEvent, setEditEvent] = useState<EventConfigType>(DEFAULT_EVENT);
   const [paceOptionsText, setPaceOptionsText] = useState(
     DEFAULT_PACE_OPTIONS.join(", ")
   );
 
-  // Direct Image Upload State in Admin
   const [selectedImageData, setSelectedImageData] = useState("");
   const [selectedFileName, setSelectedFileName] = useState("");
   const [newPhotoCaption, setNewPhotoCaption] = useState("");
 
   const adminUnlocked = Boolean(adminToken);
 
-  // Theme (dark / light)
   const [theme, setTheme] = useState<"dark" | "light">("dark");
 
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem("rv-theme");
       if (saved === "light" || saved === "dark") setTheme(saved);
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  useEffect(() => {
+    try {
+      const savedToken = window.localStorage.getItem("rv-admin-token");
+      if (savedToken) setAdminToken(savedToken);
     } catch {
       /* ignore */
     }
@@ -315,12 +423,26 @@ export default function HomePage() {
         setRunnerCategory((prev) =>
           normalized.paceOptions.includes(prev) ? prev : normalized.paceOptions[0]
         );
+        setWlCategory((prev) =>
+          normalized.paceOptions.includes(prev) ? prev : normalized.paceOptions[0]
+        );
+      }
+      if (data.cycle) {
+        setCycle({
+          isOpen: Boolean(data.cycle.isOpen),
+          override: data.cycle.override || "auto",
+          weekKey: data.cycle.weekKey || "current",
+          weekLabel: data.cycle.weekLabel || "Current Cycle",
+        });
       }
       if (Array.isArray(data.gallery)) {
         setGallery(data.gallery);
       }
       if (Array.isArray(data.registrations)) {
         setRegistrations(data.registrations);
+      }
+      if (Array.isArray(data.waitlist)) {
+        setWaitlist(data.waitlist);
       }
     } catch (err) {
       console.error("Failed to fetch state:", err);
@@ -332,6 +454,51 @@ export default function HomePage() {
   useEffect(() => {
     fetchState();
   }, []);
+
+  const weekOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    if (cycle.weekKey) {
+      map.set(cycle.weekKey, `${cycle.weekLabel} (Current)`);
+    }
+    for (const r of registrations) {
+      if (r.weekKey && !map.has(r.weekKey)) {
+        map.set(r.weekKey, r.weekLabel || r.weekKey);
+      }
+    }
+    return Array.from(map.entries()).map(([key, label]) => ({ key, label }));
+  }, [cycle.weekKey, cycle.weekLabel, registrations]);
+
+  const effectiveWeekKey =
+    selectedWeekKey === "CURRENT" ? cycle.weekKey : selectedWeekKey;
+
+  const visibleRegistrations = useMemo(() => {
+    if (!effectiveWeekKey || effectiveWeekKey === "ALL") return registrations;
+    return registrations.filter((r) => r.weekKey === effectiveWeekKey);
+  }, [registrations, effectiveWeekKey]);
+
+  const summaryStats = useMemo(() => {
+    let male = 0;
+    let female = 0;
+    let presentCount = 0;
+    const paceMap = new Map<string, number>();
+
+    for (const r of visibleRegistrations) {
+      const g = (r.gender || "").toLowerCase();
+      if (g === "male") male += 1;
+      else if (g === "female") female += 1;
+      if (r.present) presentCount += 1;
+      const p = r.category || "Unspecified";
+      paceMap.set(p, (paceMap.get(p) || 0) + 1);
+    }
+
+    return {
+      total: visibleRegistrations.length,
+      male,
+      female,
+      presentCount,
+      paceCounts: Array.from(paceMap.entries()),
+    };
+  }, [visibleRegistrations]);
 
   async function handleRegister(e: React.FormEvent) {
     e.preventDefault();
@@ -361,6 +528,7 @@ export default function HomePage() {
       const data = await res.json();
       if (!res.ok) {
         setRegError(data.error || "Something went wrong");
+        await fetchState();
       } else {
         setRunnerName("");
         setRunnerPhone("");
@@ -385,6 +553,52 @@ export default function HomePage() {
     }
   }
 
+  async function handleWaitlistSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setWlError("");
+    setWlMessage("");
+    setWlSubmitting(true);
+
+    try {
+      const res = await fetch("/api/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          waitlist: true,
+          name: wlName.trim(),
+          phone: wlPhone.trim(),
+          age: wlAge.trim(),
+          gender: wlGender.trim(),
+          email: wlEmail.trim(),
+          comingFrom: wlComingFrom.trim(),
+          category: wlCategory,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setWlError(data.error || "Could not submit request.");
+      } else {
+        setWlName("");
+        setWlPhone("");
+        setWlAge("");
+        setWlGender("");
+        setWlEmail("");
+        setWlComingFrom("");
+        setShowWaitlistForm(false);
+        setWlMessage(
+          `Your request has been logged for review. For urgent queries, email ${
+            event.contactEmail || "kalyanirenvse@gmail.com"
+          }.`
+        );
+        await fetchState();
+      }
+    } catch {
+      setWlError("Network error. Please try again.");
+    } finally {
+      setWlSubmitting(false);
+    }
+  }
+
   async function handleAdminLogin(e: React.FormEvent) {
     e.preventDefault();
     setAdminErr("");
@@ -405,6 +619,11 @@ export default function HomePage() {
         setAdminErr(data.error || "Invalid PIN or Password.");
       } else {
         setAdminToken(data.token);
+        try {
+          window.localStorage.setItem("rv-admin-token", data.token);
+        } catch {
+          /* ignore */
+        }
         setAdminPinInput("");
         setAdminPasswordInput("");
         setAdminMsg(data.message || "Admin unlocked!");
@@ -454,12 +673,42 @@ export default function HomePage() {
         setRunnerCategory((prev) =>
           normalized.paceOptions.includes(prev) ? prev : normalized.paceOptions[0]
         );
+        setWlCategory((prev) =>
+          normalized.paceOptions.includes(prev) ? prev : normalized.paceOptions[0]
+        );
         setAdminMsg(data.message || "Sunday Run settings saved!");
+        await fetchState();
       }
     } catch {
       setAdminErr("Failed to save event details.");
     } finally {
       setAdminBusy(false);
+    }
+  }
+
+  async function handleToggleAttendance(id: string) {
+    setAdminMsg("");
+    setAdminErr("");
+    try {
+      const res = await fetch("/api/admin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          token: adminToken,
+          action: "toggleAttendance",
+          id,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setRegistrations((prev) =>
+          prev.map((r) => (r._id === id ? { ...r, present: data.present } : r))
+        );
+      } else {
+        setAdminErr(data.error || "Attendance update failed.");
+      }
+    } catch {
+      setAdminErr("Attendance update failed.");
     }
   }
 
@@ -569,11 +818,37 @@ export default function HomePage() {
     }
   }
 
+  async function handleDeleteWaitlist(id: string) {
+    setAdminMsg("");
+    setAdminErr("");
+    try {
+      const res = await fetch("/api/admin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          token: adminToken,
+          action: "deleteWaitlist",
+          id,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setAdminMsg(data.message || "Waitlist entry removed.");
+        await fetchState();
+      } else {
+        setAdminErr(data.error || "Delete failed.");
+      }
+    } catch {
+      setAdminErr("Delete failed.");
+    }
+  }
+
   function handleDownloadExcel() {
-    if (registrations.length === 0) return;
+    if (visibleRegistrations.length === 0) return;
 
     const headers = [
       "S.No",
+      "Week Cycle",
       "Full Name",
       "WhatsApp Number",
       "Age",
@@ -581,12 +856,14 @@ export default function HomePage() {
       "Coming From (Place)",
       "Group / Pace",
       "Email",
+      "Attendance",
       "Mode",
-      "Registered At",
+      "Registered Date & Time (IST)",
     ];
 
-    const rows = registrations.map((r, idx) => [
+    const rows = visibleRegistrations.map((r, idx) => [
       String(idx + 1),
+      r.weekLabel || r.weekKey || "-",
       r.name || "",
       r.phone || "",
       r.age || "",
@@ -594,8 +871,9 @@ export default function HomePage() {
       r.comingFrom || "",
       r.category || "",
       r.email || "",
+      r.present ? "Present" : "Absent",
       r.mode || "free",
-      r.createdAt ? new Date(r.createdAt).toLocaleString("en-IN") : "",
+      formatDateTimeIst(r.createdAt),
     ]);
 
     const csvContent =
@@ -610,7 +888,7 @@ export default function HomePage() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `Kalyani_Runverse_Runners_${event.runDate || "list"}.csv`;
+    link.download = `Kalyani_Runverse_Runners_${effectiveWeekKey || event.runDate || "list"}.csv`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -618,15 +896,21 @@ export default function HomePage() {
   }
 
   function handleDownloadPDF() {
-    if (registrations.length === 0) return;
+    if (visibleRegistrations.length === 0) return;
 
-    const printWin = window.open("", "_blank", "width=1000,height=750");
+    const printWin = window.open("", "_blank", "width=1100,height=750");
     if (!printWin) {
       setAdminErr("Pop-up blocked! Allow pop-ups in your browser and try the PDF again.");
       return;
     }
 
-    const tableRows = registrations
+    const selectedWeekLabel =
+      effectiveWeekKey === "ALL"
+        ? "All Weeks"
+        : weekOptions.find((w) => w.key === effectiveWeekKey)?.label ||
+          cycle.weekLabel;
+
+    const tableRows = visibleRegistrations
       .map(
         (r, i) => `
         <tr>
@@ -637,7 +921,8 @@ export default function HomePage() {
           <td>${escapeHtml(r.gender || "-")}</td>
           <td>${escapeHtml(r.comingFrom || "-")}</td>
           <td>${escapeHtml(r.category || "")}</td>
-          <td>${escapeHtml(r.email || "-")}</td>
+          <td>${r.present ? "Present" : "Absent"}</td>
+          <td>${escapeHtml(formatDateTimeIst(r.createdAt))}</td>
         </tr>`
       )
       .join("");
@@ -646,7 +931,7 @@ export default function HomePage() {
       <!DOCTYPE html>
       <html>
       <head>
-        <title>Kalyani Runverse - Registered Runners (${escapeHtml(event.runDate)})</title>
+        <title>Kalyani Runverse - Registered Runners (${escapeHtml(selectedWeekLabel)})</title>
         <style>
           body { font-family: Arial, sans-serif; padding: 24px; color: #064e3b; }
           h1 { margin: 0 0 4px; font-size: 22px; }
@@ -659,7 +944,7 @@ export default function HomePage() {
       </head>
       <body>
         <h1>Kalyani Runverse — Registered Runners List</h1>
-        <p><strong>Event:</strong> ${escapeHtml(event.title)} | <strong>Date:</strong> ${escapeHtml(event.runDate)} (${escapeHtml(event.reportingTime)}) | <strong>Spot:</strong> ${escapeHtml(event.location)} | <strong>Total:</strong> ${registrations.length}</p>
+        <p><strong>Event:</strong> ${escapeHtml(event.title)} | <strong>Cycle:</strong> ${escapeHtml(selectedWeekLabel)} | <strong>Date:</strong> ${escapeHtml(event.runDate)} (${escapeHtml(event.reportingTime)}) | <strong>Total:</strong> ${visibleRegistrations.length}</p>
         <table>
           <thead>
             <tr>
@@ -670,7 +955,8 @@ export default function HomePage() {
               <th>Gender</th>
               <th>Coming From</th>
               <th>Group / Pace</th>
-              <th>Email</th>
+              <th>Attendance</th>
+              <th>Registered At (IST)</th>
             </tr>
           </thead>
           <tbody>
@@ -687,6 +973,12 @@ export default function HomePage() {
   }
 
   const displayedGallery = gallery.length > 0 ? gallery : FALLBACK_GALLERY;
+  const visibleGallery = displayedGallery.slice(0, GALLERY_PREVIEW_LIMIT);
+  const extraGalleryCount = Math.max(
+    0,
+    displayedGallery.length - GALLERY_PREVIEW_LIMIT
+  );
+
   const activePaceOptions =
     event.paceOptions && event.paceOptions.length > 0
       ? event.paceOptions
@@ -695,6 +987,12 @@ export default function HomePage() {
   const instagramHref = event.instagramLink || DEFAULT_EVENT.instagramLink;
   const facebookHref = event.facebookLink || DEFAULT_EVENT.facebookLink;
   const isLight = theme === "light";
+
+  const closeDayLabel = DAY_NAMES[event.closeDay] || "Saturday";
+  const reopenDayLabel = DAY_NAMES[event.reopenDay] || "Sunday";
+  const closeTimeLabel = format12HrDisplay(event.closeTime, "07:00 PM");
+  const reopenTimeLabel = format12HrDisplay(event.reopenTime, "02:00 PM");
+  const scheduleBannerText = `Every Sunday | Registrations close ${closeDayLabel.slice(0, 3)} ${closeTimeLabel}, reopen ${reopenDayLabel.slice(0, 3)} ${reopenTimeLabel}`;
 
   const navLinks: [string, string][] = [
     ["#home", "Home"],
@@ -788,7 +1086,6 @@ export default function HomePage() {
         @media (prefers-reduced-motion: reduce) { .rv-root * { transition:none !important; animation:none !important; } }
       `}</style>
 
-      {/* Soft background glow */}
       <div className="rv-glow pointer-events-none absolute inset-x-0 top-0 h-[520px] z-0" />
 
       {/* Top bar: social updates */}
@@ -856,7 +1153,6 @@ export default function HomePage() {
             </div>
           </a>
 
-          {/* Desktop Nav */}
           <nav className="hidden md:flex items-center gap-6 text-sm font-medium rv-body">
             {navLinks.map(([href, label]) => (
               <a key={href} href={href} className="rv-link transition">
@@ -881,7 +1177,6 @@ export default function HomePage() {
             </button>
           </nav>
 
-          {/* Mobile controls */}
           <div className="flex md:hidden items-center gap-1.5 shrink-0">
             <button
               type="button"
@@ -935,7 +1230,6 @@ export default function HomePage() {
         )}
       </header>
 
-      {/* Main Content */}
       <main className="relative z-10 flex-1">
         {/* HERO */}
         <section
@@ -944,10 +1238,15 @@ export default function HomePage() {
         >
           <div className="grid lg:grid-cols-12 gap-10 lg:gap-12 items-center">
             <div className="lg:col-span-7 space-y-6">
-              <p className="rv-accent-pill inline-flex items-center gap-2 text-xs sm:text-sm rounded-full px-3.5 py-1.5 font-medium">
-                <span className="w-1.5 h-1.5 rounded-full bg-[color:var(--accent)]" />
-                Free entry, open to all ages
-              </p>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <p className="rv-accent-pill inline-flex items-center gap-2 text-xs sm:text-sm rounded-full px-3.5 py-1.5 font-medium">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[color:var(--accent)]" />
+                  Free entry, open to all ages
+                </p>
+                <span className="rv-accent-pill inline-flex items-center gap-1.5 text-sm sm:text-base font-extrabold rounded-full px-4 py-1.5">
+                  Every Sunday
+                </span>
+              </div>
 
               <h1 className="rv-display font-extrabold leading-[0.95] break-words">
                 <span className="rv-head block text-6xl sm:text-7xl lg:text-8xl">
@@ -959,7 +1258,8 @@ export default function HomePage() {
               </h1>
 
               <p className="rv-display rv-head text-2xl sm:text-3xl font-bold leading-snug">
-                No more boring Sundays.
+                No more boring Sundays.{" "}
+                <span className="rv-accent-text">Happening every Sunday.</span>
               </p>
 
               <p className="rv-body text-base sm:text-lg max-w-xl leading-relaxed">
@@ -993,6 +1293,10 @@ export default function HomePage() {
                 </a>
               </div>
 
+              <p className="rv-muted text-xs sm:text-sm font-medium">
+                {scheduleBannerText}
+              </p>
+
               <p className="rv-muted flex items-start gap-2 text-sm max-w-xl">
                 <MapPin size={16} className="rv-accent-text shrink-0 mt-0.5" />
                 <span>
@@ -1020,7 +1324,7 @@ export default function HomePage() {
                   <div className="absolute bottom-4 left-5 right-5 flex items-end justify-between gap-3">
                     <div className="min-w-0">
                       <span className="text-xs text-amber-300 font-semibold block">
-                        Next run
+                        Every Sunday • Next run
                       </span>
                       <h2 className="rv-display text-xl font-bold text-white leading-snug truncate">
                         {loading ? "Loading..." : event.title}
@@ -1061,7 +1365,7 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* HIGHLIGHTS: drinks, gifts, all ages */}
+        {/* HIGHLIGHTS */}
         <section className="max-w-6xl mx-auto px-4 sm:px-6 pb-14 sm:pb-20">
           <div className="rv-surface rv-bc rounded-3xl border overflow-hidden">
             <div className="rv-divide grid md:grid-cols-3 md:divide-x divide-y md:divide-y-0">
@@ -1178,15 +1482,22 @@ export default function HomePage() {
           className="max-w-6xl mx-auto px-4 sm:px-6 py-14 sm:py-20"
         >
           <div className="grid lg:grid-cols-12 gap-6 sm:gap-8 items-start">
-            {/* Schedule & Perks Card */}
             <div className="rv-surface rv-bc lg:col-span-6 p-6 sm:p-8 rounded-3xl border space-y-6">
               <div className="space-y-2">
-                <span className="rv-soft rv-bc rv-body inline-block px-3 py-1 rounded-full text-xs font-semibold border">
-                  This Sunday’s plan
-                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rv-soft rv-bc rv-body inline-block px-3 py-1 rounded-full text-xs font-semibold border">
+                    This Sunday’s plan
+                  </span>
+                  <span className="rv-accent-pill inline-block px-3 py-1 rounded-full text-xs sm:text-sm font-extrabold">
+                    Every Sunday
+                  </span>
+                </div>
                 <h2 className="rv-display rv-head text-2xl sm:text-3xl font-extrabold">
                   {event.title}
                 </h2>
+                <p className="rv-accent-text text-base sm:text-lg font-bold">
+                  Every Sunday morning community run
+                </p>
                 <p className="rv-body text-sm sm:text-base">{event.theme}</p>
               </div>
 
@@ -1204,6 +1515,10 @@ export default function HomePage() {
                   <strong className="rv-head text-sm sm:text-base">{event.location}</strong>
                 </div>
               </div>
+
+              <p className="rv-muted text-xs sm:text-sm font-medium">
+                {scheduleBannerText}
+              </p>
 
               <p className="rv-muted text-xs sm:text-sm">
                 The exact venue will be shared on our WhatsApp group, Instagram
@@ -1236,10 +1551,18 @@ export default function HomePage() {
                 </div>
                 <span
                   className={`px-3 py-1.5 rounded-full text-xs font-bold shrink-0 ${
-                    event.registrationMode === "free" ? "rv-ok" : "rv-accent-pill"
+                    !cycle.isOpen
+                      ? "rv-err"
+                      : event.registrationMode === "free"
+                      ? "rv-ok"
+                      : "rv-accent-pill"
                   }`}
                 >
-                  {event.registrationMode === "free" ? "Free for now" : `Fee: ₹${event.entryFee}`}
+                  {!cycle.isOpen
+                    ? "Closed"
+                    : event.registrationMode === "free"
+                    ? "Free for now"
+                    : `Fee: ₹${event.entryFee}`}
                 </span>
               </div>
 
@@ -1247,118 +1570,266 @@ export default function HomePage() {
                 {event.paymentNote}
               </p>
 
-              <form onSubmit={handleRegister} className="space-y-4">
-                <div>
-                  <label className={labelCls}>Full name *</label>
-                  <input
-                    ref={nameInputRef}
-                    type="text"
-                    required
-                    value={runnerName}
-                    onChange={(e) => setRunnerName(e.target.value)}
-                    placeholder="Your full name"
-                    className={inputCls}
-                  />
-                </div>
+              {!cycle.isOpen ? (
+                <div className="space-y-4">
+                  <div className="rv-soft rv-bc border rounded-2xl p-4 space-y-2 text-sm">
+                    <p className="rv-head font-bold">
+                      Registrations for this batch are closed.
+                    </p>
+                    <p className="rv-body text-xs sm:text-sm leading-relaxed">
+                      Registrations reopen on{" "}
+                      <strong className="rv-head">
+                        {reopenDayLabel} at {reopenTimeLabel} IST
+                      </strong>
+                      . If you are genuinely dedicated and missed the window, please
+                      contact{" "}
+                      <strong className="rv-head">
+                        {event.contactEmail || "kalyanirenvse@gmail.com"}
+                      </strong>{" "}
+                      or leave your details below so we can reach out if a spot opens.
+                    </p>
+                  </div>
 
-                <div>
-                  <label className={labelCls}>WhatsApp number *</label>
-                  <input
-                    type="tel"
-                    required
-                    value={runnerPhone}
-                    onChange={(e) => setRunnerPhone(e.target.value)}
-                    placeholder="10-digit WhatsApp number"
-                    className={inputCls}
-                  />
-                </div>
+                  {wlMessage && (
+                    <div className="rv-ok text-xs sm:text-sm font-medium rounded-xl px-4 py-3">
+                      {wlMessage}
+                    </div>
+                  )}
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {!showWaitlistForm ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowWaitlistForm(true);
+                        setWlError("");
+                      }}
+                      className="rv-btn-ghost w-full py-3 rounded-xl text-sm"
+                    >
+                      Join waiting list / Leave request
+                    </button>
+                  ) : (
+                    <form onSubmit={handleWaitlistSubmit} className="space-y-3.5 pt-1">
+                      <div>
+                        <label className={labelCls}>Full name *</label>
+                        <input
+                          type="text"
+                          required
+                          value={wlName}
+                          onChange={(e) => setWlName(e.target.value)}
+                          placeholder="Your full name"
+                          className={inputCls}
+                        />
+                      </div>
+
+                      <div>
+                        <label className={labelCls}>WhatsApp number *</label>
+                        <input
+                          type="tel"
+                          required
+                          value={wlPhone}
+                          onChange={(e) => setWlPhone(e.target.value)}
+                          placeholder="10-digit WhatsApp number"
+                          className={inputCls}
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        <div>
+                          <label className={labelCls}>Age *</label>
+                          <input
+                            type="number"
+                            min={5}
+                            max={100}
+                            required
+                            value={wlAge}
+                            onChange={(e) => setWlAge(e.target.value)}
+                            placeholder="e.g., 21"
+                            className={inputCls}
+                          />
+                        </div>
+
+                        <div>
+                          <label className={labelCls}>Gender</label>
+                          <select
+                            value={wlGender}
+                            onChange={(e) => setWlGender(e.target.value)}
+                            className={inputCls}
+                          >
+                            <option value="">Select gender</option>
+                            <option value="Male">Male</option>
+                            <option value="Female">Female</option>
+                            <option value="Other">Other</option>
+                            <option value="Prefer not to say">Prefer not to say</option>
+                          </select>
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className={labelCls}>Coming from: home, college or area *</label>
+                        <input
+                          type="text"
+                          required
+                          value={wlComingFrom}
+                          onChange={(e) => setWlComingFrom(e.target.value)}
+                          placeholder="e.g., Kalyani, Haringhata, Barajaguli"
+                          className={inputCls}
+                        />
+                      </div>
+
+                      <div>
+                        <label className={labelCls}>Pace / group preference</label>
+                        <select
+                          value={wlCategory}
+                          onChange={(e) => setWlCategory(e.target.value)}
+                          className={inputCls}
+                        >
+                          {activePaceOptions.map((opt) => (
+                            <option key={opt} value={opt}>
+                              {opt}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      {wlError && (
+                        <p className="rv-err text-xs font-semibold rounded-lg px-3 py-2">
+                          {wlError}
+                        </p>
+                      )}
+
+                      <div className="flex gap-2.5">
+                        <button
+                          type="submit"
+                          disabled={wlSubmitting}
+                          className="rv-btn-primary flex-1 py-3 rounded-xl text-sm disabled:opacity-60"
+                        >
+                          {wlSubmitting ? "Submitting..." : "Submit waiting request"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setShowWaitlistForm(false)}
+                          className="rv-btn-ghost px-4 py-3 rounded-xl text-sm"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </form>
+                  )}
+                </div>
+              ) : (
+                <form onSubmit={handleRegister} className="space-y-4">
                   <div>
-                    <label className={labelCls}>Age *</label>
+                    <label className={labelCls}>Full name *</label>
                     <input
-                      type="number"
-                      min={5}
-                      max={100}
+                      ref={nameInputRef}
+                      type="text"
                       required
-                      value={runnerAge}
-                      onChange={(e) => setRunnerAge(e.target.value)}
-                      placeholder="e.g., 21"
+                      value={runnerName}
+                      onChange={(e) => setRunnerName(e.target.value)}
+                      placeholder="Your full name"
                       className={inputCls}
                     />
                   </div>
 
                   <div>
-                    <label className={labelCls}>Gender *</label>
-                    <select
+                    <label className={labelCls}>WhatsApp number *</label>
+                    <input
+                      type="tel"
                       required
-                      value={runnerGender}
-                      onChange={(e) => setRunnerGender(e.target.value)}
+                      value={runnerPhone}
+                      onChange={(e) => setRunnerPhone(e.target.value)}
+                      placeholder="10-digit WhatsApp number"
+                      className={inputCls}
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className={labelCls}>Age *</label>
+                      <input
+                        type="number"
+                        min={5}
+                        max={100}
+                        required
+                        value={runnerAge}
+                        onChange={(e) => setRunnerAge(e.target.value)}
+                        placeholder="e.g., 21"
+                        className={inputCls}
+                      />
+                    </div>
+
+                    <div>
+                      <label className={labelCls}>Gender *</label>
+                      <select
+                        required
+                        value={runnerGender}
+                        onChange={(e) => setRunnerGender(e.target.value)}
+                        className={inputCls}
+                      >
+                        <option value="">Select gender</option>
+                        <option value="Male">Male</option>
+                        <option value="Female">Female</option>
+                        <option value="Other">Other</option>
+                        <option value="Prefer not to say">Prefer not to say</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className={labelCls}>Email (optional)</label>
+                    <input
+                      type="email"
+                      value={runnerEmail}
+                      onChange={(e) => setRunnerEmail(e.target.value)}
+                      placeholder="you@example.com"
+                      className={inputCls}
+                    />
+                  </div>
+
+                  <div>
+                    <label className={labelCls}>Coming from: home, college or area *</label>
+                    <input
+                      type="text"
+                      required
+                      value={runnerComingFrom}
+                      onChange={(e) => setRunnerComingFrom(e.target.value)}
+                      placeholder="e.g., Kalyani, Haringhata, Barajaguli or your college"
+                      className={inputCls}
+                    />
+                  </div>
+
+                  <div>
+                    <label className={labelCls}>Pace / group preference</label>
+                    <select
+                      value={runnerCategory}
+                      onChange={(e) => setRunnerCategory(e.target.value)}
                       className={inputCls}
                     >
-                      <option value="">Select gender</option>
-                      <option value="Male">Male</option>
-                      <option value="Female">Female</option>
-                      <option value="Other">Other</option>
-                      <option value="Prefer not to say">Prefer not to say</option>
+                      {activePaceOptions.map((opt) => (
+                        <option key={opt} value={opt}>
+                          {opt}
+                        </option>
+                      ))}
                     </select>
                   </div>
-                </div>
 
-                <div>
-                  <label className={labelCls}>Email (optional)</label>
-                  <input
-                    type="email"
-                    value={runnerEmail}
-                    onChange={(e) => setRunnerEmail(e.target.value)}
-                    placeholder="you@example.com"
-                    className={inputCls}
-                  />
-                </div>
+                  {regError && (
+                    <p className="rv-err text-sm font-medium rounded-lg px-3 py-2">{regError}</p>
+                  )}
 
-                <div>
-                  <label className={labelCls}>Coming from: home, college or area *</label>
-                  <input
-                    type="text"
-                    required
-                    value={runnerComingFrom}
-                    onChange={(e) => setRunnerComingFrom(e.target.value)}
-                    placeholder="e.g., Kalyani, Haringhata, Barajaguli or your college"
-                    className={inputCls}
-                  />
-                </div>
-
-                <div>
-                  <label className={labelCls}>Pace / group preference</label>
-                  <select
-                    value={runnerCategory}
-                    onChange={(e) => setRunnerCategory(e.target.value)}
-                    className={inputCls}
+                  <button
+                    type="submit"
+                    disabled={regSubmitting}
+                    className="rv-btn-primary w-full py-3.5 rounded-xl disabled:opacity-60 text-sm sm:text-base"
                   >
-                    {activePaceOptions.map((opt) => (
-                      <option key={opt} value={opt}>
-                        {opt}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {regError && (
-                  <p className="rv-err text-sm font-medium rounded-lg px-3 py-2">{regError}</p>
-                )}
-
-                <button
-                  type="submit"
-                  disabled={regSubmitting}
-                  className="rv-btn-primary w-full py-3.5 rounded-xl disabled:opacity-60 text-sm sm:text-base"
-                >
-                  {regSubmitting
-                    ? "Registering..."
-                    : event.registrationMode === "free"
-                    ? "Confirm free registration"
-                    : `Register spot (₹${event.entryFee})`}
-                </button>
-              </form>
+                    {regSubmitting
+                      ? "Registering..."
+                      : event.registrationMode === "free"
+                      ? "Confirm free registration"
+                      : `Register spot (₹${event.entryFee})`}
+                  </button>
+                </form>
+              )}
             </div>
           </div>
         </section>
@@ -1372,29 +1843,45 @@ export default function HomePage() {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
-              {displayedGallery.map((item) => (
-                <div
-                  key={item._id}
-                  onClick={() => setLightboxItem(item)}
-                  className="rv-surface rv-bc group cursor-pointer rounded-2xl overflow-hidden border hover:border-[color:var(--border-strong)] transition"
-                >
-                  <div className="relative aspect-[4/3] overflow-hidden rv-bg2">
-                    <img
-                      src={item.imageUrl}
-                      alt={item.caption}
-                      className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
-                    />
-                    <div className="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition flex items-center justify-center">
-                      <span className="opacity-0 group-hover:opacity-100 transition px-3.5 py-1.5 rounded-full bg-white text-[#10150f] text-xs font-bold flex items-center gap-1.5">
-                        <ZoomIn size={15} /> View photo
-                      </span>
+              {visibleGallery.map((item, idx) => {
+                const showMoreBadge =
+                  idx === visibleGallery.length - 1 && extraGalleryCount > 0;
+
+                return (
+                  <div
+                    key={item._id}
+                    onClick={() => setLightboxItem(item)}
+                    className="rv-surface rv-bc group cursor-pointer rounded-2xl overflow-hidden border hover:border-[color:var(--border-strong)] transition"
+                  >
+                    <div className="relative aspect-[4/3] overflow-hidden rv-bg2">
+                      <img
+                        src={item.imageUrl}
+                        alt={item.caption}
+                        className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+                      />
+                      {showMoreBadge ? (
+                        <div className="absolute inset-0 bg-black/65 flex flex-col items-center justify-center text-white">
+                          <span className="rv-display text-3xl sm:text-4xl font-extrabold">
+                            +{extraGalleryCount}
+                          </span>
+                          <span className="text-xs font-semibold text-amber-300 mt-1">
+                            More photos
+                          </span>
+                        </div>
+                      ) : (
+                        <div className="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition flex items-center justify-center">
+                          <span className="opacity-0 group-hover:opacity-100 transition px-3.5 py-1.5 rounded-full bg-white text-[#10150f] text-xs font-bold flex items-center gap-1.5">
+                            <ZoomIn size={15} /> View photo
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                    <div className="p-4">
+                      <p className="rv-text text-sm font-medium">{item.caption}</p>
                     </div>
                   </div>
-                  <div className="p-4">
-                    <p className="rv-text text-sm font-medium">{item.caption}</p>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </section>
@@ -1601,7 +2088,7 @@ export default function HomePage() {
                     Kalyani Runverse Admin
                   </h3>
                   <p className="rv-muted text-xs truncate">
-                    Event settings, photos and the runners list (Excel / PDF).
+                    Schedule, week-wise runners, attendance, waitlist and photos.
                   </p>
                 </div>
               </div>
@@ -1653,13 +2140,20 @@ export default function HomePage() {
             ) : (
               <div className="space-y-8">
                 <div className="rv-soft rv-bc flex items-center justify-between border px-4 py-2.5 rounded-xl text-xs">
-                  <span className="rv-text font-semibold">Admin session active</span>
+                  <span className="rv-text font-semibold">
+                    Admin session active • Cycle: {cycle.weekLabel} ({cycle.isOpen ? "Open" : "Closed"})
+                  </span>
                   <button
                     type="button"
                     onClick={() => {
                       setAdminToken("");
                       setAdminMsg("");
                       setAdminErr("");
+                      try {
+                        window.localStorage.removeItem("rv-admin-token");
+                      } catch {
+                        /* ignore */
+                      }
                     }}
                     className="font-bold hover:underline"
                     style={{ color: "var(--err)" }}
@@ -1675,13 +2169,97 @@ export default function HomePage() {
                   <div className="rv-err p-3 rounded-xl text-xs font-semibold">{adminErr}</div>
                 )}
 
-                {/* 1. Event settings */}
                 <form onSubmit={handleSaveEvent} className="space-y-4">
                   <h4 className="rv-head rv-bc font-bold text-base border-b pb-2">
-                    1. Sunday run and registration settings
+                    1. Sunday run, weekly schedule & registration settings
                   </h4>
 
                   <div className="grid sm:grid-cols-2 gap-4 text-sm">
+                    <div>
+                      <label className={labelCls}>Portal status / override</label>
+                      <select
+                        value={editEvent.scheduleOverride}
+                        onChange={(e) =>
+                          setEditEvent({
+                            ...editEvent,
+                            scheduleOverride:
+                              e.target.value === "open" || e.target.value === "closed"
+                                ? e.target.value
+                                : "auto",
+                          })
+                        }
+                        className={inputCls}
+                      >
+                        <option value="auto">Automatic weekly schedule (IST)</option>
+                        <option value="open">Force Open now</option>
+                        <option value="closed">Force Closed now</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className={labelCls}>Waitlist / late contact email</label>
+                      <input
+                        type="email"
+                        value={editEvent.contactEmail}
+                        onChange={(e) =>
+                          setEditEvent({ ...editEvent, contactEmail: e.target.value })
+                        }
+                        className={inputCls}
+                      />
+                    </div>
+                    <div>
+                      <label className={labelCls}>Weekly close day (IST)</label>
+                      <select
+                        value={editEvent.closeDay}
+                        onChange={(e) =>
+                          setEditEvent({ ...editEvent, closeDay: Number(e.target.value) })
+                        }
+                        className={inputCls}
+                      >
+                        {Object.entries(DAY_NAMES).map(([val, name]) => (
+                          <option key={val} value={val}>
+                            {name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className={labelCls}>Weekly close time (24h IST, e.g., 19:00 or 20:00)</label>
+                      <input
+                        type="time"
+                        value={editEvent.closeTime}
+                        onChange={(e) =>
+                          setEditEvent({ ...editEvent, closeTime: e.target.value })
+                        }
+                        className={inputCls}
+                      />
+                    </div>
+                    <div>
+                      <label className={labelCls}>Weekly reopen day (IST)</label>
+                      <select
+                        value={editEvent.reopenDay}
+                        onChange={(e) =>
+                          setEditEvent({ ...editEvent, reopenDay: Number(e.target.value) })
+                        }
+                        className={inputCls}
+                      >
+                        {Object.entries(DAY_NAMES).map(([val, name]) => (
+                          <option key={val} value={val}>
+                            {name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className={labelCls}>Weekly reopen time (24h IST, e.g., 14:00)</label>
+                      <input
+                        type="time"
+                        value={editEvent.reopenTime}
+                        onChange={(e) =>
+                          setEditEvent({ ...editEvent, reopenTime: e.target.value })
+                        }
+                        className={inputCls}
+                      />
+                    </div>
                     <div>
                       <label className={labelCls}>Event title</label>
                       <input
@@ -1753,7 +2331,6 @@ export default function HomePage() {
                         type="text"
                         value={paceOptionsText}
                         onChange={(e) => setPaceOptionsText(e.target.value)}
-                        placeholder="All-Rounder (Walk + Jog + Fun Tasks), Kids & Seniors Friendly Walk / Light Jog, 3K / Walk + Light Jog (First Timers), 5K / Beginner Friendly Run, 7K+ / Regular Pace Run"
                         className={inputCls}
                       />
                     </div>
@@ -1829,7 +2406,6 @@ export default function HomePage() {
                   </button>
                 </form>
 
-                {/* 2. Gallery */}
                 <div className="space-y-4">
                   <h4 className="rv-head rv-bc font-bold text-base border-b pb-2 flex items-center gap-2">
                     <ImageIcon size={18} />
@@ -1919,14 +2495,28 @@ export default function HomePage() {
                   )}
                 </div>
 
-                {/* 3. Runners table */}
                 <div className="space-y-3">
                   <div className="rv-bc flex flex-wrap items-center justify-between gap-3 border-b pb-2">
-                    <h4 className="rv-head font-bold text-base">
-                      3. Registered runners ({registrations.length})
-                    </h4>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <h4 className="rv-head font-bold text-base">
+                        3. Registered runners ({visibleRegistrations.length})
+                      </h4>
 
-                    {registrations.length > 0 && (
+                      <select
+                        value={effectiveWeekKey}
+                        onChange={(e) => setSelectedWeekKey(e.target.value)}
+                        className="rv-input px-3 py-1.5 rounded-lg text-xs"
+                      >
+                        {weekOptions.map((w) => (
+                          <option key={w.key} value={w.key}>
+                            {w.label}
+                          </option>
+                        ))}
+                        <option value="ALL">All weeks</option>
+                      </select>
+                    </div>
+
+                    {visibleRegistrations.length > 0 && (
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
@@ -1949,10 +2539,104 @@ export default function HomePage() {
                     )}
                   </div>
 
-                  {registrations.length === 0 ? (
-                    <p className="rv-muted text-xs">No registrations yet.</p>
+                  <div className="rv-soft rv-bc border rounded-2xl p-3.5 space-y-2 text-xs">
+                    <div className="flex flex-wrap items-center gap-4">
+                      <span>
+                        <strong className="rv-head">Total:</strong> {summaryStats.total}
+                      </span>
+                      <span>
+                        <strong className="rv-head">Male:</strong> {summaryStats.male}
+                      </span>
+                      <span>
+                        <strong className="rv-head">Female:</strong> {summaryStats.female}
+                      </span>
+                      <span>
+                        <strong className="rv-head">Present:</strong> {summaryStats.presentCount}
+                      </span>
+                    </div>
+                    {summaryStats.paceCounts.length > 0 && (
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        {summaryStats.paceCounts.map(([pace, count]) => (
+                          <span
+                            key={pace}
+                            className="rv-surface rv-bc rv-body border px-2.5 py-1 rounded-full text-[11px]"
+                          >
+                            {pace}: <strong className="rv-head">{count}</strong>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {visibleRegistrations.length === 0 ? (
+                    <p className="rv-muted text-xs">No registrations in this week section yet.</p>
                   ) : (
                     <div className="rv-bc overflow-x-auto rounded-xl border max-h-72 overflow-y-auto">
+                      <table className="w-full text-left border-collapse text-xs">
+                        <thead className="rv-bg2 rv-head sticky top-0">
+                          <tr>
+                            <th className="py-2.5 px-3">#</th>
+                            <th className="py-2.5 px-3">Present</th>
+                            <th className="py-2.5 px-3">Full name</th>
+                            <th className="py-2.5 px-3">WhatsApp</th>
+                            <th className="py-2.5 px-3">Age</th>
+                            <th className="py-2.5 px-3">Gender</th>
+                            <th className="py-2.5 px-3">Coming from</th>
+                            <th className="py-2.5 px-3">Group / pace</th>
+                            <th className="py-2.5 px-3">Registered at</th>
+                            <th className="py-2.5 px-3 text-right">Action</th>
+                          </tr>
+                        </thead>
+                        <tbody className="rv-divide divide-y rv-surface">
+                          {visibleRegistrations.map((r, index) => (
+                            <tr key={r._id} className="hover:bg-(--soft) transition">
+                              <td className="rv-accent-text py-2.5 px-3 font-semibold">{index + 1}</td>
+                              <td className="py-2.5 px-3">
+                                <input
+                                  type="checkbox"
+                                  checked={Boolean(r.present)}
+                                  onChange={() => handleToggleAttendance(r._id)}
+                                  aria-label={`Mark ${r.name} present`}
+                                  className="w-4 h-4 accent-amber-400 cursor-pointer"
+                                />
+                              </td>
+                              <td className="rv-head py-2.5 px-3 font-bold whitespace-nowrap">{r.name}</td>
+                              <td className="rv-body py-2.5 px-3 whitespace-nowrap">{r.phone}</td>
+                              <td className="rv-body py-2.5 px-3 whitespace-nowrap">{r.age || "-"}</td>
+                              <td className="rv-body py-2.5 px-3 whitespace-nowrap">{r.gender || "-"}</td>
+                              <td className="rv-body py-2.5 px-3">{r.comingFrom || "-"}</td>
+                              <td className="rv-body py-2.5 px-3">{r.category}</td>
+                              <td className="rv-muted py-2.5 px-3 whitespace-nowrap">
+                                {formatDateTimeIst(r.createdAt)}
+                              </td>
+                              <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteRegistration(r._id)}
+                                  className="rv-danger inline-flex items-center gap-1 px-2 py-1 rounded font-bold"
+                                  title="Remove runner"
+                                >
+                                  <Trash2 size={13} />
+                                  <span>Delete</span>
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+
+                <div className="space-y-3">
+                  <h4 className="rv-head rv-bc font-bold text-base border-b pb-2">
+                    4. Waiting list / Late requests ({waitlist.length})
+                  </h4>
+
+                  {waitlist.length === 0 ? (
+                    <p className="rv-muted text-xs">No waiting list requests yet.</p>
+                  ) : (
+                    <div className="rv-bc overflow-x-auto rounded-xl border max-h-60 overflow-y-auto">
                       <table className="w-full text-left border-collapse text-xs">
                         <thead className="rv-bg2 rv-head sticky top-0">
                           <tr>
@@ -1960,30 +2644,29 @@ export default function HomePage() {
                             <th className="py-2.5 px-3">Full name</th>
                             <th className="py-2.5 px-3">WhatsApp</th>
                             <th className="py-2.5 px-3">Age</th>
-                            <th className="py-2.5 px-3">Gender</th>
                             <th className="py-2.5 px-3">Coming from</th>
                             <th className="py-2.5 px-3">Group / pace</th>
-                            <th className="py-2.5 px-3">Email</th>
+                            <th className="py-2.5 px-3">Requested at</th>
                             <th className="py-2.5 px-3 text-right">Action</th>
                           </tr>
                         </thead>
                         <tbody className="rv-divide divide-y rv-surface">
-                          {registrations.map((r, index) => (
-                            <tr key={r._id} className="hover:bg-(--soft) transition">
-                              <td className="rv-accent-text py-2.5 px-3 font-semibold">{index + 1}</td>
-                              <td className="rv-head py-2.5 px-3 font-bold whitespace-nowrap">{r.name}</td>
-                              <td className="rv-body py-2.5 px-3 whitespace-nowrap">{r.phone}</td>
-                              <td className="rv-body py-2.5 px-3 whitespace-nowrap">{r.age || "-"}</td>
-                              <td className="rv-body py-2.5 px-3 whitespace-nowrap">{r.gender || "-"}</td>
-                              <td className="rv-body py-2.5 px-3">{r.comingFrom || "-"}</td>
-                              <td className="rv-body py-2.5 px-3">{r.category}</td>
-                              <td className="rv-muted py-2.5 px-3">{r.email || "-"}</td>
+                          {waitlist.map((w, idx) => (
+                            <tr key={w._id} className="hover:bg-(--soft) transition">
+                              <td className="rv-accent-text py-2.5 px-3 font-semibold">{idx + 1}</td>
+                              <td className="rv-head py-2.5 px-3 font-bold whitespace-nowrap">{w.name}</td>
+                              <td className="rv-body py-2.5 px-3 whitespace-nowrap">{w.phone}</td>
+                              <td className="rv-body py-2.5 px-3 whitespace-nowrap">{w.age || "-"}</td>
+                              <td className="rv-body py-2.5 px-3">{w.comingFrom || "-"}</td>
+                              <td className="rv-body py-2.5 px-3">{w.category}</td>
+                              <td className="rv-muted py-2.5 px-3 whitespace-nowrap">
+                                {formatDateTimeIst(w.createdAt)}
+                              </td>
                               <td className="py-2.5 px-3 text-right whitespace-nowrap">
                                 <button
                                   type="button"
-                                  onClick={() => handleDeleteRegistration(r._id)}
+                                  onClick={() => handleDeleteWaitlist(w._id)}
                                   className="rv-danger inline-flex items-center gap-1 px-2 py-1 rounded font-bold"
-                                  title="Remove runner"
                                 >
                                   <Trash2 size={13} />
                                   <span>Delete</span>
